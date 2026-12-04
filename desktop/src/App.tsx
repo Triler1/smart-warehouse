@@ -13,6 +13,9 @@ const sections = [
   { id: 'operations', label: 'Журнал', icon: 'operations' }
 ] as const
 
+const refreshIntervalMs = 3000
+const syncTime = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+
 function errorMessage(error: unknown) {
   if (error instanceof TypeError) return 'Нет соединения с сервером'
   if (error instanceof Error && error.name === 'TimeoutError') return 'Сервер не ответил за 8 секунд'
@@ -30,36 +33,52 @@ export default function App() {
   const [activityError, setActivityError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [creating, setCreating] = useState(false)
-  const refreshLock = useRef(false)
+  const [inventoryUpdatedAt, setInventoryUpdatedAt] = useState<number | null>(null)
+  const [activityUpdatedAt, setActivityUpdatedAt] = useState<number | null>(null)
+  const refreshInFlight = useRef<Promise<void> | null>(null)
+  const creationInFlight = useRef(false)
   const main = useRef<HTMLElement>(null)
   const warehouse = useMemo(() => inventory && createWarehouse(inventory), [inventory])
   const activityPage = page === 'tasks' || page === 'operations'
   const currentError = inventoryError || (activityPage ? activityError : '')
   const currentReady = warehouse !== null && (!activityPage || activity !== null)
   const openTasks = activity?.tasks.filter(task => task.status === 'pending').length ?? 0
+  const lastUpdatedAt = activityPage
+    ? inventoryUpdatedAt !== null && activityUpdatedAt !== null ? Math.min(inventoryUpdatedAt, activityUpdatedAt) : null
+    : inventoryUpdatedAt
+  const updatedTime = lastUpdatedAt === null ? null : syncTime.format(lastUpdatedAt)
 
-  const refresh = useCallback(async () => {
-    if (refreshLock.current) return
-    refreshLock.current = true
-    setRefreshing(true)
-    setInventoryError('')
-    setActivityError('')
-    try {
-      await Promise.all([
-        loadInventory().then(setInventory).catch(error => setInventoryError(errorMessage(error))),
-        loadActivity().then(setActivity).catch(error => setActivityError(errorMessage(error)))
-      ])
-    } finally {
-      refreshLock.current = false
+  const refresh = useCallback((foreground: boolean) => {
+    if (creationInFlight.current) return Promise.resolve()
+    if (foreground) setRefreshing(true)
+    if (refreshInFlight.current) return refreshInFlight.current
+
+    const request = Promise.all([
+      loadInventory().then(snapshot => {
+        setInventory(snapshot)
+        setInventoryUpdatedAt(Date.now())
+        setInventoryError('')
+      }).catch(error => setInventoryError(errorMessage(error))),
+      loadActivity().then(snapshot => {
+        setActivity(snapshot)
+        setActivityUpdatedAt(Date.now())
+        setActivityError('')
+      }).catch(error => setActivityError(errorMessage(error)))
+    ]).then(() => {}).finally(() => {
+      refreshInFlight.current = null
       setRefreshing(false)
-    }
+    })
+    refreshInFlight.current = request
+    return request
   }, [])
 
   const submitTask = useCallback(async (request: CreateTaskRequest) => {
-    if (refreshLock.current) throw new Error('Дождитесь завершения текущего запроса.')
-    refreshLock.current = true
+    if (creationInFlight.current) throw new Error('Задание уже отправляется.')
+    creationInFlight.current = true
     setCreating(true)
     try {
+      // Complete any pending read before starting the write to avoid replacing a new task with an older list.
+      await refreshInFlight.current
       const task = await createTask(request)
       // A successful POST creates a task only. Inventory remains the latest server snapshot.
       setActivity(previous => previous && ({
@@ -68,12 +87,21 @@ export default function App() {
       }))
       return task
     } finally {
-      refreshLock.current = false
+      creationInFlight.current = false
       setCreating(false)
     }
   }, [])
 
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    void refresh(true)
+    const timer = window.setInterval(() => { void refresh(false) }, refreshIntervalMs)
+    const onFocus = () => { void refresh(false) }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [refresh])
   useEffect(() => {
     window.scrollTo(0, 0)
     main.current?.focus({ preventScroll: true })
@@ -126,14 +154,17 @@ export default function App() {
             <span className={'data-source' + (currentError ? ' disconnected' : currentReady ? ' connected' : '')} role="status" title={baseUrl}>
               <i/>{refreshing ? 'Загрузка…' : currentError ? 'Ошибка загрузки' : currentReady ? 'Подключено' : 'Подключение…'}
             </span>
-            <button className="refresh-button" type="button" disabled={refreshing || creating} onClick={refresh}><DeskIcon name="operations"/>Обновить</button>
+            {lastUpdatedAt !== null && <time className="sync-time" dateTime={new Date(lastUpdatedAt).toISOString()}
+              title="Время последнего успешного обновления. Автообновление каждые 3 секунды.">{updatedTime}</time>}
+            <button className="refresh-button" type="button" disabled={refreshing || creating} onClick={() => void refresh(true)}><DeskIcon name="operations"/>Обновить</button>
           </div>
         </header>
         <main ref={main} className="workspace-content" tabIndex={-1}>
           {currentError && <section className="connection-message" role="alert">
             <strong>{currentReady ? 'Показаны последние загруженные данные' : 'Не удалось загрузить данные'}</strong>
             <p>{currentError} · {baseUrl}</p>
-            {!currentReady && <button className="btn btn-primary" disabled={refreshing} onClick={refresh}>Повторить</button>}
+            <p>{currentReady ? 'Последние данные на ' + updatedTime + '. Повторяем подключение автоматически.' : 'Повторяем подключение автоматически.'}</p>
+            {!currentReady && <button className="btn btn-primary" disabled={refreshing} onClick={() => void refresh(true)}>Повторить</button>}
           </section>}
           {!currentReady && !currentError && <section className="connection-message" role="status"><strong>Загружаем данные склада…</strong></section>}
           {currentReady && warehouse && (
