@@ -3,6 +3,7 @@
     <header class="voice__head">
       <h1>Голосовой запрос</h1>
       <p class="voice__hint">Нажмите микрофон и скажите: «{{ HINT_PHRASE }}»</p>
+      <p class="voice__extra">Ещё: <span v-for="h in EXTRA_HINTS" :key="h">«{{ h }}» </span></p>
     </header>
 
     <button
@@ -23,25 +24,30 @@
     <p class="voice__state">{{ stateText }}</p>
 
     <form class="manual" @submit.prevent="onManual">
-      <input v-model="manual" placeholder="или введите фразу/адрес" aria-label="Фраза вручную" />
+      <input v-model="manual" placeholder="или введите фразу: А-1-1, где лежит скотч…" aria-label="Фраза вручную" />
       <button type="submit" :disabled="loading || !manual.trim()">Найти</button>
     </form>
 
     <div v-if="result" class="result" :class="`result--${result.status}`" data-testid="voice-result">
       <dl class="result__meta">
         <div><dt>Распознано</dt><dd>«{{ result.heard || '—' }}»</dd></div>
-        <div><dt>Адрес</dt><dd class="result__addr" data-testid="voice-address">{{ result.address ?? 'не определён' }}</dd></div>
+        <div>
+          <dt>{{ result.subjectLabel }}</dt>
+          <dd class="result__addr" data-testid="voice-address">{{ result.subject ?? 'не определён' }}</dd>
+        </div>
       </dl>
 
       <table v-if="result.lines.length" class="result__table">
         <thead>
-          <tr><th>Товар</th><th>Код</th><th class="num">Кол-во</th></tr>
+          <tr><th>{{ columnTitle }}</th><th class="num">Кол-во</th></tr>
         </thead>
         <tbody>
-          <tr v-for="l in result.lines" :key="l.product_id">
-            <td>{{ l.name }}</td>
-            <td class="code">{{ l.code ?? '' }}</td>
-            <td class="num" data-testid="voice-qty">{{ l.quantity }}</td>
+          <tr v-for="l in result.lines" :key="l.key">
+            <td>
+              <div class="line__title">{{ l.title }}</div>
+              <div v-if="l.subtitle" class="line__sub">{{ l.subtitle }}</div>
+            </td>
+            <td class="num" data-testid="voice-qty">{{ l.quantity ?? '' }}</td>
           </tr>
         </tbody>
       </table>
@@ -61,7 +67,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { isRussianTtsAvailable, listenOnce, openTtsInstall, speak, stopListening, VoiceError } from './speech'
-import { HINT_PHRASE, runVoiceQuery, type VoiceResult } from './voiceQuery'
+import { EXTRA_HINTS, HINT_PHRASE, runVoiceQuery, type VoiceResult } from './voiceQuery'
 
 const listening = ref(false)
 const loading = ref(false)
@@ -69,6 +75,13 @@ const result = ref<VoiceResult | null>(null)
 const error = ref('')
 const manual = ref('')
 const ttsMissing = ref(false)
+
+const columnTitle = computed(() => {
+  const intent = result.value?.intent
+  if (intent === 'product') return 'Ячейка / товар'
+  if (intent === 'tasks') return 'Задание'
+  return 'Товар'
+})
 
 const stateText = computed(() => {
   if (listening.value) return 'Слушаю…'
@@ -147,6 +160,7 @@ async function onManual() {
 .voice__head { text-align: center; }
 .voice__head h1 { margin: 0 0 4px; font-size: 1.4rem; }
 .voice__hint { margin: 0; color: #5f6b7a; }
+.voice__extra { margin: 4px 0 0; color: #8a94a1; font-size: 0.85rem; }
 .mic {
   flex: none;
   padding: 0;
@@ -194,7 +208,7 @@ async function onManual() {
   background: #fff;
 }
 .result--ok, .result--empty { border-color: #2da44e; }
-.result--not-recognized, .result--unknown-address, .result--error { border-color: #d93025; }
+.result--not-recognized, .result--unknown-address, .result--not-found, .result--error { border-color: #d93025; }
 .result__meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 10px; }
 .result__meta dt { font-size: 0.75rem; color: #5f6b7a; text-transform: uppercase; }
 .result__meta dd { margin: 2px 0 0; }
@@ -202,7 +216,8 @@ async function onManual() {
 .result__table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
 .result__table th, .result__table td { padding: 6px 4px; border-bottom: 1px solid #eef1f5; text-align: left; }
 .result__table .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
-.result__table .code { color: #5f6b7a; font-size: 0.85rem; }
+.line__title { font-weight: 600; }
+.line__sub { color: #5f6b7a; font-size: 0.85rem; }
 .result__answer { margin: 0 0 6px; }
 .link { flex: none; background: none; border: none; color: #1f6feb; padding: 0; font: inherit; cursor: pointer; }
 .error { color: #d93025; margin: 0; text-align: center; }

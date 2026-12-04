@@ -46,7 +46,7 @@ function unwrap<T>(body: unknown): T[] {
   if (Array.isArray(body)) return body as T[]
   if (body && typeof body === 'object') {
     const o = body as Record<string, unknown>
-    for (const k of ['items', 'data', 'stocks', 'products', 'cells']) {
+    for (const k of ['items', 'data', 'stocks', 'products', 'cells', 'tasks']) {
       if (Array.isArray(o[k])) return o[k] as T[]
     }
   }
@@ -84,4 +84,33 @@ export async function fetchCellContents(cellId: number | string): Promise<CellSt
       }
     })
     .filter((l) => l.quantity > 0)
+}
+
+export interface StockRow {
+  product_id: number
+  cell_id: number
+  quantity: number
+}
+
+export interface Task {
+  id: number
+  type: string
+  product_id: number
+  from_cell_id: number | null
+  to_cell_id: number | null
+  planned_quantity: number
+  status: string
+  created_at?: string
+}
+
+export async function fetchStocks(): Promise<StockRow[]> {
+  return unwrap<StockRow>(await get('/api/stocks')).map((s) => ({
+    product_id: Number(s.product_id),
+    cell_id: Number(s.cell_id),
+    quantity: Number(s.quantity ?? 0),
+  }))
+}
+
+export async function fetchTasks(): Promise<Task[]> {
+  return unwrap<Task>(await get('/api/tasks'))
 }
