@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import VoiceView from './features/voice/VoiceView.vue'
 const active = ref<'tasks' | 'voice'>('tasks')
 </script>
 
 <template>
   <header>Smart Warehouse</header>
   <main v-if="active === 'tasks'"><h2>Мои задания</h2><p>Здесь появится список заданий оператора.</p></main>
-  <main v-else><h2>Голосовой запрос</h2><p>Здесь будет запрос остатков по адресу.</p></main>
+  <main v-else><VoiceView /></main>
   <nav>
     <button @click="active = 'tasks'" :class="{ selected: active === 'tasks' }">Задания</button>
     <button @click="active = 'voice'" :class="{ selected: active === 'voice' }">Голос</button>
