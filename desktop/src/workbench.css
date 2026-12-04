@@ -146,8 +146,9 @@ tbody tr:last-child td { border-bottom: 0; }
 .row-button small, .subline, .item-code { display: block; color: var(--muted); font-size: 11px; }
 .row-button small, .subline { margin-top: 4px; }
 .addresses, .route { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.addresses { display: flex; flex-wrap: wrap; }
+.addresses button { min-height: 24px; }
 .address { display: inline-block; padding: 2px 5px; border: 1px solid #c5cfbe; border-radius: 3px; color: #3e513e; background: #f4f6ef; font-size: 11px; line-height: 1.4; white-space: nowrap; }
-.more { color: var(--muted); font: 10px/1 var(--mono); }
 .empty-message { padding-block: 34px; text-align: center; }
 .empty-message strong { display: block; margin-bottom: 8px; font-size: 14px; }
 .text-button, .inline-link { padding: 0; border: 0; color: #3c613b; background: transparent; text-align: left; }
@@ -233,7 +234,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .op-putaway { background: #e3edd6; color: #425f38; }
 .op-transfer { background: #e4eced; color: #3c6270; }
 .op-pick { background: #f0e7d6; color: #795a30; }
-.route button:hover { background: #e4edcf; border-color: #8eaa74; }
+button.address:is(:hover, :focus-visible) { background: #e4edcf; border-color: #8eaa74; }
 .task-status { display: inline-flex; align-items: center; gap: 5px; padding: 3px 6px; border-radius: 3px; font-size: 11px; white-space: nowrap; }
 .task-status .icon { width: 13px; height: 13px; }
 .task-status.pending { background: #f4ead1; color: #6f531d; }

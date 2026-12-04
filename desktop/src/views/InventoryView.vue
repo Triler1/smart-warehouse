@@ -80,7 +80,7 @@ onUnmounted(() => window.removeEventListener('keydown', focusSearch))
       </div>
       <div class="table-wrap">
         <table class="inventory-table">
-          <thead><tr><th>Товар</th><th>Адрес</th><th class="numeric">Остаток, шт.</th></tr></thead>
+          <thead><tr><th>Товар</th><th>Ячейки</th><th class="numeric">{{ zone ? 'В зоне, шт.' : 'Остаток, шт.' }}</th></tr></thead>
           <tbody>
             <tr v-for="row in rows" :key="row.product.id" :class="{ selected: selected?.product.id === row.product.id }"
                 @click="emit('select', row.product.id)">
@@ -89,7 +89,17 @@ onUnmounted(() => window.removeEventListener('keydown', focusSearch))
                   <span>{{ row.product.name }}</span><small class="mono">{{ row.product.code }}</small>
                 </button>
               </td>
-              <td><div v-if="row.visible.length" class="addresses"><span class="address">{{ row.visible[0].cell.address }}</span><small v-if="row.visible.length > 1" class="more">+{{ row.visible.length - 1 }}</small></div><span v-else class="muted">—</span></td>
+              <td>
+                <div v-if="row.visible.length" class="addresses">
+                  <button v-for="{ cell, quantity } in row.visible" :key="cell.id" class="address" type="button"
+                          :title="cell.address + ' · ' + number(quantity) + ' шт.'"
+                          :aria-label="'Открыть ячейку ' + cell.address + ' на карте, ' + row.product.name + ', ' + number(quantity) + ' шт.'"
+                          @click.stop="emit('select', row.product.id); emit('map', cell.id, row.product.id)">
+                    {{ cell.address }}
+                  </button>
+                </div>
+                <span v-else class="muted">—</span>
+              </td>
               <td class="numeric amount" :class="{ muted: row.quantity === 0 }">{{ number(row.quantity) }}</td>
             </tr>
             <tr v-if="!rows.length"><td colspan="3" class="empty-message">
