@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: wms_postgres
+    environment:
+      POSTGRES_USER: wms
+      POSTGRES_PASSWORD: wms
+      POSTGRES_DB: wms
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/1_schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/2_seed.sql:ro
+      - wms_pgdata:/var/lib/postgresql/data
+
+volumes:
+  wms_pgdata:
