@@ -1,11 +1,14 @@
 import { Fragment, useState } from 'react'
 import DeskIcon from '../components/DeskIcon'
-import { number, operationNames, type Activity, type EntityId, type Task, type Warehouse } from '../warehouse'
+import TaskDialog from '../components/TaskDialog'
+import { number, operationNames, type Activity, type CreateTaskRequest, type EntityId, type Task, type Warehouse } from '../warehouse'
 
 interface Props {
   warehouse: Warehouse
   activity: Activity
   journal: boolean
+  canCreate: boolean
+  onCreate: (request: CreateTaskRequest) => Promise<Task>
   onMap: (cellId: EntityId) => void
   onProduct: (productId: EntityId) => void
 }
@@ -14,8 +17,10 @@ const statusNames = { pending: 'Открыто', completed: 'Выполнено'
 const time = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' })
 const day = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'short' })
 
-export default function ActivityView({ warehouse, activity, journal, onMap, onProduct }: Props) {
+export default function ActivityView({ warehouse, activity, journal, canCreate, onCreate, onMap, onProduct }: Props) {
   const [filter, setFilter] = useState<'all' | Task['status']>('all')
+  const [showDialog, setShowDialog] = useState(false)
+  const [createdTask, setCreatedTask] = useState<number | null>(null)
   const { tasks, operations } = activity
   const openTasks = tasks.filter(task => task.status === 'pending').length
   const statusFilters = [
@@ -30,7 +35,16 @@ export default function ActivityView({ warehouse, activity, journal, onMap, onPr
       .map(task => ({ ...task, quantity: task.planned_quantity })).sort((a, b) => b.id - a.id)
 
   return <>
-    <div className="page-heading"><h1>{journal ? 'Журнал операций' : 'Задания кладовщику'}</h1></div>
+    <div className="page-heading">
+      <h1>{journal ? 'Журнал операций' : 'Задания кладовщику'}</h1>
+      {!journal && <button className="btn btn-primary" disabled={!canCreate} onClick={() => { setCreatedTask(null); setShowDialog(true) }}>
+        <DeskIcon name="plus"/>Создать задание
+      </button>}
+    </div>
+    {createdTask !== null && <div className="task-notice" role="status">
+      <DeskIcon name="check"/><span>Задание № {String(createdTask).padStart(3, '0')} создано.</span>
+      <button type="button" aria-label="Закрыть уведомление" onClick={() => setCreatedTask(null)}><DeskIcon name="close"/></button>
+    </div>}
     <section className="surface activity-surface">
       {!journal ? <div className="tab-strip" role="group" aria-label="Статус задания">
         {statusFilters.map(option => <button key={option.id} aria-pressed={filter === option.id} onClick={() => setFilter(option.id)}>
@@ -64,5 +78,8 @@ export default function ActivityView({ warehouse, activity, journal, onMap, onPr
         </tbody>
       </table></div>
     </section>
+    {!journal && showDialog && <TaskDialog warehouse={warehouse} onCreate={onCreate}
+      onClose={() => setShowDialog(false)}
+      onCreated={task => { setCreatedTask(task.id); setFilter(task.status); setShowDialog(false) }}/>}
   </>
 }

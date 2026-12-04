@@ -104,6 +104,63 @@ h1 { font-size: clamp(29px, 3vw, 43px); line-height: 1.08; font-weight: 660; let
 .btn-primary { background: var(--pine); color: #f4f7ec; }
 .btn-primary:hover { background: #2f5142; }
 .btn-primary .icon { width: 16px; height: 16px; color: var(--lime); }
+.btn-secondary { background: var(--paper); border-color: var(--line); }
+.btn-secondary:hover { background: #eef2e8; }
+.btn:disabled { cursor: not-allowed; opacity: .55; }
+.task-notice {
+  display: flex; align-items: center; gap: 9px; margin-bottom: 14px; padding: 10px 12px;
+  background: #eef4de; border: 1px solid #bfce9f; border-radius: 5px; color: #34522d; font-size: 13px;
+}
+.task-notice > .icon { width: 17px; height: 17px; }
+.task-notice button { display: grid; place-items: center; margin-left: auto; padding: 3px; border: 0; background: transparent; }
+.task-notice button .icon { width: 15px; height: 15px; }
+.task-dialog {
+  width: min(540px, calc(100vw - 28px)); max-height: calc(100dvh - 34px);
+  padding: 0; overflow: auto; border: 1px solid #c2cbbd; border-radius: 8px;
+  color: var(--ink); background: var(--paper); box-shadow: 0 12px 46px #10261b30;
+}
+.task-dialog::backdrop { background: #14251ccc; }
+.task-dialog-header {
+  display: flex; align-items: start; justify-content: space-between; gap: 12px; padding: 19px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.task-dialog-header h2 { font-size: 22px; }
+.task-dialog-header p { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.task-dialog-close { display: grid; place-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 4px; background: transparent; }
+.task-dialog-close .icon { width: 16px; height: 16px; }
+.task-dialog-body { padding: 18px 22px; }
+.task-fields { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 17px; }
+.task-field { display: grid; gap: 7px; min-width: 0; align-content: start; }
+.task-field label, .task-label { color: #35483a; font-size: 12px; font-weight: 650; }
+.task-field small { font-size: 11px; overflow-wrap: anywhere; }
+.task-field select, .task-field input {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 38px; padding: 8px 10px;
+  font-size: 13px; color: var(--ink); background: #fbfcf8; border: 1px solid #bcc7b9; border-radius: 4px;
+}
+.task-product-search { display: flex; align-items: center; position: relative; }
+.task-product-search .icon { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--muted); }
+.task-product-search input { padding-left: 34px; }
+.operation-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.operation-choices button {
+  display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 42px; padding: 7px 4px;
+  border: 1px solid var(--line); border-radius: 5px; background: #f7f9f2; font-size: 12px; font-weight: 570;
+}
+.operation-choices button[aria-pressed="true"] { background: var(--pale); border-color: #849e65; color: #34522d; }
+.operation-choices .icon { width: 16px; height: 16px; }
+.task-route { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.task-route:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+.task-quantity { display: flex; align-items: center; gap: 10px; }
+.task-quantity input { width: min(160px, 70%); }
+.task-quantity span { color: var(--muted); font-size: 13px; }
+.task-warning, .task-error { padding: 10px 12px; border-radius: 4px; font-size: 12px; line-height: 1.45; }
+.task-warning { color: #725019; border: 1px solid #e8d3a4; background: #faf3df; }
+.task-error { margin-top: 15px; color: #903e2c; border: 1px solid #dfbfb5; background: #f9eeeb; }
+.task-dialog-footer { display: flex; justify-content: flex-end; gap: 9px; padding: 14px 22px; border-top: 1px solid var(--line); }
+@media (max-width: 430px) {
+  .task-dialog-header, .task-dialog-body, .task-dialog-footer { padding-left: 14px; padding-right: 14px; }
+  .operation-choices button { flex-direction: column; gap: 3px; }
+  .task-route { grid-template-columns: minmax(0, 1fr); }
+}
 
 .inventory-stats {
   display: grid; grid-template-columns: 1fr 1fr 1.3fr;

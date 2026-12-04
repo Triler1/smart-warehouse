@@ -69,6 +69,14 @@ export interface Task extends Movement {
   completed_at?: string | null
 }
 
+export interface CreateTaskRequest {
+  type: OperationType
+  product_id: EntityId
+  from_cell_id: EntityId | null
+  to_cell_id: EntityId | null
+  planned_quantity: number
+}
+
 export interface Operation extends Movement {
   task_id: number
   actual_quantity: number
@@ -161,6 +169,21 @@ export async function loadActivity(): Promise<Activity> {
     loadList<Operation>('/api/operations')
   ])
   return { tasks: taskList, operations: operationList }
+}
+
+export async function createTask(request: CreateTaskRequest): Promise<Task> {
+  const task = await api<Task>('/api/tasks', {
+    method: 'POST',
+    body: JSON.stringify(request)
+  })
+  if (!task || !Number.isSafeInteger(task.id) || task.id <= 0
+      || (task.status !== 'pending' && task.status !== 'completed')
+      || task.product_id !== request.product_id || task.type !== request.type
+      || task.from_cell_id !== request.from_cell_id || task.to_cell_id !== request.to_cell_id
+      || task.planned_quantity !== request.planned_quantity || typeof task.created_at !== 'string') {
+    throw new Error('Сервер вернул неожиданный ответ. Обновите список заданий перед повторной отправкой.')
+  }
+  return task
 }
 
 export function createWarehouse({ products, cells, stocks }: Inventory) {

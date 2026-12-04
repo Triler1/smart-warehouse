@@ -4,7 +4,7 @@ import InventoryView from './views/InventoryView'
 import WarehouseView from './views/WarehouseView'
 import ActivityView from './views/ActivityView'
 import { baseUrl } from './api'
-import { createWarehouse, loadActivity, loadInventory, type Activity, type EntityId, type Inventory, type Page } from './warehouse'
+import { createTask, createWarehouse, loadActivity, loadInventory, type Activity, type CreateTaskRequest, type EntityId, type Inventory, type Page } from './warehouse'
 
 const sections = [
   { id: 'products', label: 'Товары', icon: 'products' },
@@ -29,6 +29,7 @@ export default function App() {
   const [inventoryError, setInventoryError] = useState('')
   const [activityError, setActivityError] = useState('')
   const [refreshing, setRefreshing] = useState(false)
+  const [creating, setCreating] = useState(false)
   const refreshLock = useRef(false)
   const main = useRef<HTMLElement>(null)
   const warehouse = useMemo(() => inventory && createWarehouse(inventory), [inventory])
@@ -51,6 +52,24 @@ export default function App() {
     } finally {
       refreshLock.current = false
       setRefreshing(false)
+    }
+  }, [])
+
+  const submitTask = useCallback(async (request: CreateTaskRequest) => {
+    if (refreshLock.current) throw new Error('Дождитесь завершения текущего запроса.')
+    refreshLock.current = true
+    setCreating(true)
+    try {
+      const task = await createTask(request)
+      // A successful POST creates a task only. Inventory remains the latest server snapshot.
+      setActivity(previous => previous && ({
+        ...previous,
+        tasks: [task, ...previous.tasks.filter(item => item.id !== task.id)]
+      }))
+      return task
+    } finally {
+      refreshLock.current = false
+      setCreating(false)
     }
   }, [])
 
@@ -107,7 +126,7 @@ export default function App() {
             <span className={'data-source' + (currentError ? ' disconnected' : currentReady ? ' connected' : '')} role="status" title={baseUrl}>
               <i/>{refreshing ? 'Загрузка…' : currentError ? 'Ошибка загрузки' : currentReady ? 'Подключено' : 'Подключение…'}
             </span>
-            <button className="refresh-button" type="button" disabled={refreshing} onClick={refresh}><DeskIcon name="operations"/>Обновить</button>
+            <button className="refresh-button" type="button" disabled={refreshing || creating} onClick={refresh}><DeskIcon name="operations"/>Обновить</button>
           </div>
         </header>
         <main ref={main} className="workspace-content" tabIndex={-1}>
@@ -120,7 +139,9 @@ export default function App() {
           {currentReady && warehouse && (
             page === 'products' ? <InventoryView warehouse={warehouse} selectedId={selectedProduct} onSelect={setSelectedProduct} onMap={openMap}/>
             : page === 'warehouse' ? <WarehouseView warehouse={warehouse} initialCell={mapCell} initialProduct={mapProduct} onProduct={openProduct}/>
-            : activity && <ActivityView key={page} warehouse={warehouse} activity={activity} journal={page === 'operations'} onMap={openMap} onProduct={openProduct}/>
+            : activity && <ActivityView key={page} warehouse={warehouse} activity={activity} journal={page === 'operations'}
+                canCreate={!refreshing && !creating && !currentError && warehouse.products.length > 0 && warehouse.cells.length > 0}
+                onCreate={submitTask} onMap={openMap} onProduct={openProduct}/>
           )}
         </main>
       </div>
