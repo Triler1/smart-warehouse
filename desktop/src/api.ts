@@ -3,7 +3,7 @@ export const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers)
   if (options.body) headers.set('Content-Type', 'application/json')
-  const response = await fetch(baseUrl + path, {
+  const response = await fetch(path, {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
     ...options,

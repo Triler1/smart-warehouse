@@ -1,4 +1,3 @@
-import { computed, shallowRef } from 'vue'
 import { api } from './api'
 
 export type Page = 'products' | 'tasks' | 'warehouse' | 'operations'
@@ -50,26 +49,16 @@ export interface Operation extends Movement {
   actual_quantity: number
 }
 
-interface Inventory {
+export interface Inventory {
   products: Product[]
   cells: Cell[]
   stocks: Stock[]
 }
 
-interface Activity {
+export interface Activity {
   tasks: Task[]
   operations: Operation[]
 }
-
-export const inventory = shallowRef<Inventory | null>(null)
-export const activity = shallowRef<Activity | null>(null)
-
-export const products = computed(() => inventory.value?.products ?? [])
-export const cells = computed(() => inventory.value?.cells ?? [])
-export const stocks = computed(() => inventory.value?.stocks ?? [])
-export const zones = computed(() => [...new Set(cells.value.map(cell => cell.zone))])
-export const tasks = computed(() => activity.value?.tasks ?? [])
-export const operations = computed(() => activity.value?.operations ?? [])
 
 export const operationNames: Record<OperationType, string> = {
   putaway: 'Размещение', transfer: 'Перемещение', pick: 'Отбор'
@@ -86,7 +75,7 @@ function normalizeCell(cell: ApiCell): Cell {
   }
 }
 
-export async function loadInventory() {
+export async function loadInventory(): Promise<Inventory> {
   const [productList, cellList, stockList] = await Promise.all([
     api<Product[]>('/api/products'),
     api<ApiCell[]>('/api/cells'),
@@ -107,42 +96,50 @@ export async function loadInventory() {
     const previous = quantities.get(key)
     quantities.set(key, { ...stock, quantity: stock.quantity + (previous?.quantity ?? 0) })
   }
-  inventory.value = { products: productList, cells: normalizedCells, stocks: [...quantities.values()] }
+  return { products: productList, cells: normalizedCells, stocks: [...quantities.values()] }
 }
 
-export async function loadActivity() {
+export async function loadActivity(): Promise<Activity> {
   const [taskList, operationList] = await Promise.all([
     api<Task[]>('/api/tasks'),
     api<Operation[]>('/api/operations')
   ])
-  activity.value = { tasks: taskList, operations: operationList }
+  return { tasks: taskList, operations: operationList }
 }
 
-const productById = computed(() => new Map(products.value.map(product => [product.id, product])))
-const cellById = computed(() => new Map(cells.value.map(cell => [cell.id, cell])))
-export const getProduct = (id: number) => productById.value.get(id)
-export const getCell = (id: number) => cellById.value.get(id)
+export function createWarehouse({ products, cells, stocks }: Inventory) {
+  const productById = new Map(products.map(product => [product.id, product]))
+  const cellById = new Map(cells.map(cell => [cell.id, cell]))
 
-export function locationsFor(productId: number) {
-  return stocks.value.filter(stock => stock.product_id === productId)
-    .flatMap(stock => {
-      const cell = getCell(stock.cell_id)
-      return cell ? [{ cell, quantity: stock.quantity }] : []
-    })
-    .sort((a, b) => a.cell.zone.localeCompare(b.cell.zone, 'ru') || a.cell.row - b.cell.row || a.cell.slot - b.cell.slot)
+  function locationsFor(productId: number) {
+    return stocks.filter(stock => stock.product_id === productId)
+      .flatMap(stock => {
+        const cell = cellById.get(stock.cell_id)
+        return cell ? [{ cell, quantity: stock.quantity }] : []
+      })
+      .sort((a, b) => a.cell.zone.localeCompare(b.cell.zone, 'ru') || a.cell.row - b.cell.row || a.cell.slot - b.cell.slot)
+  }
+
+  function contentsOf(cellId: number) {
+    return stocks.filter(stock => stock.cell_id === cellId)
+      .flatMap(stock => {
+        const product = productById.get(stock.product_id)
+        return product ? [{ product, quantity: stock.quantity }] : []
+      })
+  }
+
+  return {
+    products, cells, stocks, locationsFor, contentsOf,
+    getProduct: (id: number) => productById.get(id),
+    getCell: (id: number) => cellById.get(id),
+    zones: [...new Set(cells.map(cell => cell.zone))],
+    occupiedCells: new Set(stocks.map(stock => stock.cell_id)),
+    totalQuantity: stocks.reduce((sum, stock) => sum + stock.quantity, 0)
+  }
 }
 
-export function contentsOf(cellId: number) {
-  return stocks.value.filter(stock => stock.cell_id === cellId)
-    .flatMap(stock => {
-      const product = getProduct(stock.product_id)
-      return product ? [{ product, quantity: stock.quantity }] : []
-    })
-}
-
-export const occupiedCells = computed(() => new Set(stocks.value.map(stock => stock.cell_id)))
-export const totalQuantity = computed(() => stocks.value.reduce((sum, stock) => sum + stock.quantity, 0))
-export const openTasks = computed(() => tasks.value.filter(task => task.status === 'pending').length)
+export type Warehouse = ReturnType<typeof createWarehouse>
+export type OpenMap = (cellId?: number, productId?: number) => void
 
 export function matchesAddress(address: string, query: string) {
   const normalized = (value: string) => value.toUpperCase().replace(/^A/, 'А').replace(/^B/, 'Б')

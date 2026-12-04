@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import DeskIcon from './components/DeskIcon'
+import InventoryView from './views/InventoryView'
+import WarehouseView from './views/WarehouseView'
+import ActivityView from './views/ActivityView'
+import { baseUrl } from './api'
+import { createWarehouse, loadActivity, loadInventory, type Activity, type Inventory, type Page } from './warehouse'
+
+const sections = [
+  { id: 'products', label: 'Товары', icon: 'products' },
+  { id: 'tasks', label: 'Задания', icon: 'tasks' },
+  { id: 'warehouse', label: 'Карта склада', icon: 'map' },
+  { id: 'operations', label: 'Журнал', icon: 'operations' }
+] as const
+
+function errorMessage(error: unknown) {
+  if (error instanceof TypeError) return 'Нет соединения с сервером'
+  if (error instanceof Error && error.name === 'TimeoutError') return 'Сервер не ответил за 8 секунд'
+  return error instanceof Error ? error.message : 'Не удалось получить данные'
+}
+
+export default function App() {
+  const [page, setPage] = useState<Page>('products')
+  const [selectedProduct, setSelectedProduct] = useState(1)
+  const [mapCell, setMapCell] = useState(1)
+  const [mapProduct, setMapProduct] = useState<number | null>(null)
+  const [inventory, setInventory] = useState<Inventory | null>(null)
+  const [activity, setActivity] = useState<Activity | null>(null)
+  const [inventoryError, setInventoryError] = useState('')
+  const [activityError, setActivityError] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshLock = useRef(false)
+  const main = useRef<HTMLElement>(null)
+  const warehouse = useMemo(() => inventory && createWarehouse(inventory), [inventory])
+  const activityPage = page === 'tasks' || page === 'operations'
+  const currentError = inventoryError || (activityPage ? activityError : '')
+  const currentReady = warehouse !== null && (!activityPage || activity !== null)
+  const openTasks = activity?.tasks.filter(task => task.status === 'pending').length ?? 0
+
+  const refresh = useCallback(async () => {
+    if (refreshLock.current) return
+    refreshLock.current = true
+    setRefreshing(true)
+    setInventoryError('')
+    setActivityError('')
+    try {
+      await Promise.all([
+        loadInventory().then(setInventory).catch(error => setInventoryError(errorMessage(error))),
+        loadActivity().then(setActivity).catch(error => setActivityError(errorMessage(error)))
+      ])
+    } finally {
+      refreshLock.current = false
+      setRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [page])
+
+  function openMap(cellId?: number, productId?: number) {
+    setMapCell(cellId ?? warehouse?.cells[0]?.id ?? 0)
+    setMapProduct(productId ?? null)
+    setPage('warehouse')
+  }
+
+  function openProduct(productId: number) {
+    setSelectedProduct(productId)
+    setPage('products')
+  }
+
+  function openSection(destination: Page) {
+    if (destination === 'warehouse' && page !== 'warehouse') openMap()
+    else setPage(destination)
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand" aria-label="Smart Warehouse">
+          <svg className="brand-sign" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+            <path fill="currentColor" d="M3 10 19 2l16 8-16 8z M3 15l16 8 16-8v6l-16 8-16-8z M3 26l16 8 16-8v3l-16 8-16-8z"/>
+          </svg>
+          <span>Smart<br/>Warehouse</span>
+        </div>
+        <nav aria-label="Разделы рабочего места">
+          {sections.map(section => (
+            <button key={section.id} type="button" aria-label={section.label} title={section.label}
+                    aria-current={page === section.id ? 'page' : undefined}
+                    onClick={() => openSection(section.id)}>
+              <DeskIcon name={section.icon} /><span className="nav-name">{section.label}</span>
+              {section.id === 'tasks' && activity && !activityError && <span className="nav-count">{openTasks}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="operator">
+          <span className="operator-icon"><DeskIcon name="user"/></span>
+          <div><strong>Оператор склада</strong><small>Hack iN Home 2026</small></div>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="workspace-bar">
+          <div className="facility"><DeskIcon name="warehouse"/><span>Основной склад</span></div>
+          <div className="server-controls">
+            <span className={'data-source' + (currentError ? ' disconnected' : currentReady ? ' connected' : '')} role="status" title={baseUrl}>
+              <i/>{refreshing ? 'Загрузка…' : currentError ? 'Ошибка загрузки' : currentReady ? 'Подключено' : 'Подключение…'}
+            </span>
+            <button className="refresh-button" type="button" disabled={refreshing} onClick={refresh}><DeskIcon name="operations"/>Обновить</button>
+          </div>
+        </header>
+        <main ref={main} className="workspace-content" tabIndex={-1}>
+          {currentError && <section className="connection-message" role="alert">
+            <strong>{currentReady ? 'Показаны последние загруженные данные' : 'Не удалось загрузить данные'}</strong>
+            <p>{currentError} · {baseUrl}</p>
+            {!currentReady && <button className="btn btn-primary" disabled={refreshing} onClick={refresh}>Повторить</button>}
+          </section>}
+          {!currentReady && !currentError && <section className="connection-message" role="status"><strong>Загружаем данные склада…</strong></section>}
+          {currentReady && warehouse && (
+            page === 'products' ? <InventoryView warehouse={warehouse} selectedId={selectedProduct} onSelect={setSelectedProduct} onMap={openMap}/>
+            : page === 'warehouse' ? <WarehouseView warehouse={warehouse} initialCell={mapCell} initialProduct={mapProduct} onProduct={openProduct}/>
+            : activity && <ActivityView key={page} warehouse={warehouse} activity={activity} journal={page === 'operations'} onMap={openMap} onProduct={openProduct}/>
+          )}
+        </main>
+      </div>
+    </div>
+  )
+}

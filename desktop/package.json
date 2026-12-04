@@ -3,17 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "start": "npm run build && electron ."
+    "build": "tsc --noEmit && vite build",
+    "start": "npm run build && go run -tags production .",
+    "build:native": "npm run build && go build -tags production -o bin/ ."
   },
-  "dependencies": {"vue": "^3.5.0"},
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "@vitejs/plugin-vue": "^6.0.0",
-    "electron": "^44.12.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.1.0",
     "typescript": "~5.9.3",
     "vite": "^7.0.0"
   }

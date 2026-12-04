@@ -1,4 +1,3 @@
-<script setup lang="ts">
 const paths = {
   products: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
   tasks: 'M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 13l2 2 5-5 M13 17h3',
@@ -16,12 +15,6 @@ const paths = {
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 7v5l3 2',
   pin: 'M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 1 1 14 0z M14 9a2 2 0 1 1-4 0 2 2 0 0 1 4 0'
 }
-defineProps<{ name: keyof typeof paths }>()
-</script>
-
-<template>
-  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"
-       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-    <path :d="paths[name]" />
-  </svg>
-</template>
+export default function DeskIcon({ name }: { name: keyof typeof paths }) {
+  return <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]}/></svg>
+}
