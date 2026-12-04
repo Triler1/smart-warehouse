@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import DeskIcon from '../components/DeskIcon'
-import { number, type Warehouse } from '../warehouse'
+import { number, type EntityId, type Warehouse } from '../warehouse'
 
-interface Props { warehouse: Warehouse; initialCell: number; initialProduct: number | null; onProduct: (id: number) => void }
+interface Props { warehouse: Warehouse; initialCell: EntityId | null; initialProduct: EntityId | null; onProduct: (id: EntityId) => void }
 
 export default function WarehouseView({ warehouse, initialCell, initialProduct, onProduct }: Props) {
   const [selectedId, setSelectedId] = useState(initialCell)
   const [filterProduct, setFilterProduct] = useState(initialProduct)
   const { cells, zones, occupiedCells, getCell, getProduct, contentsOf, locationsFor } = warehouse
-  const selectedCell = getCell(selectedId) ?? cells[0]
+  const selectedCell = (selectedId === null ? undefined : getCell(selectedId)) ?? cells[0]
   const contents = selectedCell ? contentsOf(selectedCell.id) : []
+  const storedQuantity = contents.reduce((sum, item) => sum + item.quantity, 0)
   const filteredProduct = filterProduct !== null ? getProduct(filterProduct) : undefined
   const matches = new Set(filteredProduct ? locationsFor(filteredProduct.id).map(item => item.cell.id) : [])
   const groups = zones.map(zone => {
@@ -27,23 +28,31 @@ export default function WarehouseView({ warehouse, initialCell, initialProduct, 
         {!groups.length && <p className="quiet-note">На складе пока нет ячеек.</p>}
         {groups.map(group => <div key={group.zone} className="zone-block">
           <div className="zone-heading"><h2>Зона {group.zone}</h2><span>{group.occupied} из {group.slots.length} занято</span></div>
-          <div className="cell-grid">
+          <div className={'cell-grid' + (group.slots.length > 12 ? ' dense' : '')}>
             {group.slots.map(cell => <button key={cell.id} className={['cell', occupiedCells.has(cell.id) && 'occupied', matches.has(cell.id) && 'match', selectedCell?.id === cell.id && 'chosen'].filter(Boolean).join(' ')}
               aria-pressed={selectedCell?.id === cell.id} onClick={() => setSelectedId(cell.id)}>
-              <strong className="mono">{cell.address}</strong><span>{occupiedCells.has(cell.id) ? number(contentsOf(cell.id).reduce((sum, item) => sum + item.quantity, 0)) + ' шт.' : 'Пусто'}</span>
+              <strong className="mono">{cell.address}</strong><span>{occupiedCells.has(cell.id) ? number(contentsOf(cell.id).reduce((sum, item) => sum + item.quantity, 0)) + ' ед.' : 'Пусто'}</span>
             </button>)}
           </div>
         </div>)}
       </section>
       {selectedCell && <aside className="surface inspector cell-inspector" aria-label="Содержимое ячейки">
         <div className="cell-plate"><span><DeskIcon name="pin"/>Адрес хранения</span><strong className="mono">{selectedCell.address}</strong>
-          <small>Зона {selectedCell.zone} / ряд {selectedCell.row} / место {selectedCell.slot}</small>
+          <small>Зона {selectedCell.zone} / проход {selectedCell.row} / стеллаж {selectedCell.slot}{selectedCell.level !== undefined && ' / уровень ' + selectedCell.level}</small>
+          {selectedCell.locationType && <small>{selectedCell.locationType === 'PICK_FACE' ? 'Ячейка отбора' : selectedCell.locationType === 'STORAGE' ? 'Ячейка хранения' : selectedCell.locationType}</small>}
         </div>
         <div className="inspector-body"><h2>Содержимое ячейки</h2>
+          {selectedCell.capacity !== undefined && selectedCell.capacity > 0 && (
+            <div className="cell-capacity">
+              <span>Заполнено</span>
+              <strong>{number(storedQuantity)} из {number(selectedCell.capacity)} ед.</strong>
+              <progress value={Math.min(storedQuantity, selectedCell.capacity)} max={selectedCell.capacity} aria-label="Заполнение ячейки"/>
+            </div>
+          )}
           {!contents.length && <p className="quiet-note">Ячейка свободна.</p>}
           {contents.map(item => <button key={item.product.id} className="cell-product" onClick={() => onProduct(item.product.id)}>
-            <span><strong>{item.product.name}</strong><small className="item-code mono">{item.product.code}</small></span>
-            <b>{number(item.quantity)} шт.</b><DeskIcon name="arrow"/>
+            <span><strong>{item.product.name}</strong><small className="item-code mono">{item.product.sku && <>{item.product.sku} · </>}{item.product.code}</small></span>
+            <b>{number(item.quantity)} {item.product.unit}</b><DeskIcon name="arrow"/>
           </button>)}
         </div>
       </aside>}

@@ -9,8 +9,15 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     ...options,
     headers
   })
-  const data = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`)
-  if (data === null) throw new Error('Сервер не вернул JSON')
+  let data: T
+  try {
+    data = await response.json()
+  } catch {
+    throw new Error(response.ok ? 'Сервер не вернул JSON' : `HTTP ${response.status}`)
+  }
+  if (!response.ok) {
+    const message = data && typeof data === 'object' && 'error' in data ? data.error : null
+    throw new Error(typeof message === 'string' && message ? message : `HTTP ${response.status}`)
+  }
   return data as T
 }

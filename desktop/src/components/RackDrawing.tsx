@@ -1,17 +1,16 @@
 import { useId } from 'react'
-import type { Warehouse } from '../warehouse'
+import type { EntityId, Warehouse } from '../warehouse'
 
-export default function RackDrawing({ warehouse, highlighted }: { warehouse: Warehouse; highlighted: number[] }) {
+export default function RackDrawing({ warehouse, highlighted }: { warehouse: Warehouse; highlighted: EntityId[] }) {
   const gridId = 'rack-' + useId()
   let offset = 27
   const racks = warehouse.zones.map(zone => {
     const zoneCells = warehouse.cells.filter(cell => cell.zone === zone)
-    const rows = [...new Set(zoneCells.map(cell => cell.row))].sort((a, b) => a - b)
-    const slots = [...new Set(zoneCells.map(cell => cell.slot))].sort((a, b) => a - b)
-    const width = slots.length * 22.5
-    const height = rows.length * 20
-    const rack = { zone, width, height, offset, slots: zoneCells.map(cell => ({
-      id: cell.id, x: slots.indexOf(cell.slot) * 22.5, y: rows.indexOf(cell.row) * 20
+    const columnCount = Math.min(5, new Set(zoneCells.map(cell => cell.slot)).size)
+    const width = columnCount * 22.5
+    const height = Math.ceil(zoneCells.length / columnCount) * 20
+    const rack = { zone, width, height, offset, slots: zoneCells.map((cell, index) => ({
+      id: cell.id, x: (index % columnCount) * 22.5, y: Math.floor(index / columnCount) * 20
     })) }
     offset += width + 59
     return rack

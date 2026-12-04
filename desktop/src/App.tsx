@@ -4,7 +4,7 @@ import InventoryView from './views/InventoryView'
 import WarehouseView from './views/WarehouseView'
 import ActivityView from './views/ActivityView'
 import { baseUrl } from './api'
-import { createWarehouse, loadActivity, loadInventory, type Activity, type Inventory, type Page } from './warehouse'
+import { createWarehouse, loadActivity, loadInventory, type Activity, type EntityId, type Inventory, type Page } from './warehouse'
 
 const sections = [
   { id: 'products', label: 'Товары', icon: 'products' },
@@ -21,9 +21,9 @@ function errorMessage(error: unknown) {
 
 export default function App() {
   const [page, setPage] = useState<Page>('products')
-  const [selectedProduct, setSelectedProduct] = useState(1)
-  const [mapCell, setMapCell] = useState(1)
-  const [mapProduct, setMapProduct] = useState<number | null>(null)
+  const [selectedProduct, setSelectedProduct] = useState<EntityId | null>(null)
+  const [mapCell, setMapCell] = useState<EntityId | null>(null)
+  const [mapProduct, setMapProduct] = useState<EntityId | null>(null)
   const [inventory, setInventory] = useState<Inventory | null>(null)
   const [activity, setActivity] = useState<Activity | null>(null)
   const [inventoryError, setInventoryError] = useState('')
@@ -60,13 +60,13 @@ export default function App() {
     main.current?.focus({ preventScroll: true })
   }, [page])
 
-  function openMap(cellId?: number, productId?: number) {
-    setMapCell(cellId ?? warehouse?.cells[0]?.id ?? 0)
+  function openMap(cellId?: EntityId, productId?: EntityId) {
+    setMapCell(cellId ?? warehouse?.cells[0]?.id ?? null)
     setMapProduct(productId ?? null)
     setPage('warehouse')
   }
 
-  function openProduct(productId: number) {
+  function openProduct(productId: EntityId) {
     setSelectedProduct(productId)
     setPage('products')
   }

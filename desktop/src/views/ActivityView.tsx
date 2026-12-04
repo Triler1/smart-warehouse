@@ -1,13 +1,13 @@
 import { Fragment, useState } from 'react'
 import DeskIcon from '../components/DeskIcon'
-import { number, operationNames, type Activity, type Task, type Warehouse } from '../warehouse'
+import { number, operationNames, type Activity, type EntityId, type Task, type Warehouse } from '../warehouse'
 
 interface Props {
   warehouse: Warehouse
   activity: Activity
   journal: boolean
-  onMap: (cellId: number) => void
-  onProduct: (productId: number) => void
+  onMap: (cellId: EntityId) => void
+  onProduct: (productId: EntityId) => void
 }
 
 const statusNames = { pending: 'Открыто', completed: 'Выполнено' }
@@ -37,7 +37,7 @@ export default function ActivityView({ warehouse, activity, journal, onMap, onPr
           {option.title} <span>{option.count}</span></button>)}
       </div> : <div className="section-title"><h2>Подтверждения</h2><span className="counter">{rows.length}</span></div>}
       <div className="table-wrap"><table className="activity-table">
-        <thead><tr><th>{journal ? 'Время, МСК' : 'Задание'}</th><th>Операция и товар</th><th>Адреса</th><th className="numeric">{journal ? 'Факт, шт.' : 'План, шт.'}</th>{!journal && <th>Статус</th>}</tr></thead>
+        <thead><tr><th>{journal ? 'Время, МСК' : 'Задание'}</th><th>Операция и товар</th><th>Адреса</th><th className="numeric">{journal ? 'Факт' : 'План'}</th>{!journal && <th>Статус</th>}</tr></thead>
         <tbody>
           {rows.map(task => {
             const product = warehouse.getProduct(task.product_id)
@@ -56,7 +56,7 @@ export default function ActivityView({ warehouse, activity, journal, onMap, onPr
                   </Fragment>
                 })}
               </div></td>
-              <td className="numeric amount">{number(task.quantity)}</td>
+              <td className="numeric amount">{number(task.quantity)} <small className="quantity-unit">{product?.unit ?? 'ед.'}</small></td>
               {!journal && <td><span className={'task-status ' + task.status}><DeskIcon name={task.status === 'completed' ? 'check' : 'clock'}/>{statusNames[task.status]}</span></td>}
             </tr>
           })}
