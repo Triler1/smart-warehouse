@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import DeskIcon from '../components/DeskIcon.vue'
 import RackDrawing from '../components/RackDrawing.vue'
 import { cells, locationsFor, matchesAddress, number, occupiedCells, products, totalQuantity, zones, type Zone } from '../warehouse'
@@ -12,10 +12,13 @@ const emit = defineEmits<{
 const search = ref('')
 const zone = ref<Zone | ''>('')
 const input = ref<HTMLInputElement>()
-const catalog = products.map(product => ({ product, locations: locationsFor(product.id) }))
+const catalog = computed(() => products.value.map(product => ({ product, locations: locationsFor(product.id) })))
+watch(zones, list => {
+  if (zone.value && !list.includes(zone.value)) zone.value = ''
+})
 const rows = computed(() => {
   const query = search.value.trim().toLocaleLowerCase('ru')
-  return catalog.flatMap(({ product, locations }) => {
+  return catalog.value.flatMap(({ product, locations }) => {
     const visible = zone.value ? locations.filter(({ cell }) => cell.zone === zone.value) : locations
     if (zone.value && visible.length === 0) return []
     const found = product.name.toLocaleLowerCase('ru').includes(query)
@@ -103,8 +106,8 @@ onUnmounted(() => window.removeEventListener('keydown', focusSearch))
               <td class="numeric amount" :class="{ muted: row.quantity === 0 }">{{ number(row.quantity) }}</td>
             </tr>
             <tr v-if="!rows.length"><td colspan="3" class="empty-message">
-              <strong>Товаров по запросу нет</strong>
-              <button class="text-button" @click="clearFilters">Сбросить фильтры</button>
+              <strong>{{ products.length ? 'Товаров по запросу нет' : 'На складе пока нет товаров' }}</strong>
+              <button v-if="search || zone" class="text-button" @click="clearFilters">Сбросить фильтры</button>
             </td></tr>
           </tbody>
         </table>

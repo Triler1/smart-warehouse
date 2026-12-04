@@ -76,6 +76,21 @@ h2 { font-size: 19px; line-height: 1.22; letter-spacing: -.035em; }
 .facility .icon { width: 17px; color: #53695a; }
 .data-source { color: var(--muted); font-size: 12px; }
 .data-source i { width: 8px; height: 8px; border: 1.5px solid #748464; border-radius: 50%; }
+.server-controls { display: flex; align-items: center; gap: 14px; }
+.data-source.connected i { border-color: #638044; background: #638044; }
+.data-source.disconnected { color: #a14b38; }
+.data-source.disconnected i { border-color: currentColor; background: currentColor; }
+.refresh-button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--paper); font-size: 12px;
+}
+.refresh-button:disabled { cursor: wait; opacity: .55; }
+.refresh-button .icon { width: 14px; height: 14px; }
+.connection-message { padding: 16px 18px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); }
+.connection-message strong { font-size: 14px; }
+.connection-message p { margin-top: 5px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.connection-message[role="alert"] { border-left: 3px solid #a14b38; }
+.connection-message .btn { margin-top: 12px; }
 .workspace-content { max-width: 1680px; margin: 0 auto; padding: 26px var(--gutter) 44px; }
 .workspace-content:focus { outline: none; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
