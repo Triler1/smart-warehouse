@@ -1,0 +1,20 @@
+{
+  "name": "smart-warehouse-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "npm run build && electron ."
+  },
+  "dependencies": {"vue": "^3.5.0"},
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "electron": "^44.12.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.0.0"
+  }
+}

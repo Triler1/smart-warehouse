@@ -1,0 +1,36 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+dist-electron/
+out/
+release/
+coverage/
+*.log
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.keystore
+*.jks
+
+# Go / Python
+*.test
+*.exe
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+
+# Android
+.gradle/
+**/build/
+local.properties
+*.apk
+*.aab
+
+# IDE / OS
+.idea/
+.DS_Store
+Thumbs.db
