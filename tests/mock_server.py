@@ -6,7 +6,10 @@ Mock REST API по общему контракту ТЗ (только stdlib Pyt
   * desktop/mobile могли разрабатываться без Docker.
 
 Запуск:  python tests/mock_server.py --port 8080
-С данными организаторов: python tests/mock_server.py --dataset path/to/data --port 8080
+  По умолчанию берутся данные организаторов из backend/seed.sql (как в Go-backend:
+  целые ID, поля code/address/x/y/sku/unit, те же коды ошибок). Если файла нет —
+  синтетический склад. Явно: --seed-sql backend/seed.sql или --synthetic.
+CSV организаторов (строковые ID): python tests/mock_server.py --dataset path/to/data --port 8080
 Сброс к начальным данным:  POST /api/_reset  (только mock)
 
 Логика подтверждения повторяет требования к backend:
@@ -34,8 +37,25 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def seed(dataset: str | Path | None = None) -> None:
-    """Загрузить набор организаторов или исходный синтетический склад."""
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SEED_SQL = REPO_ROOT / "backend" / "seed.sql"
+
+
+def default_seed_sql() -> Path | None:
+    """SW_SEED_SQL или backend/seed.sql из репозитория (если есть)."""
+    import os
+
+    env = os.getenv("SW_SEED_SQL")
+    if env:
+        return Path(env)
+    return DEFAULT_SEED_SQL if DEFAULT_SEED_SQL.is_file() else None
+
+
+def seed(dataset: str | Path | None = None, seed_sql: str | Path | None = None) -> None:
+    """Загрузить seed.sql backend, CSV организаторов или синтетический склад."""
+    if seed_sql is not None:
+        seed_from_sql(Path(seed_sql))
+        return
     if dataset is not None:
         seed_dataset(Path(dataset))
         return
@@ -57,6 +77,83 @@ def seed(dataset: str | Path | None = None) -> None:
     # Немного начальных остатков в зоне Б, ячейки А-1-1 и А-1-2 пустые (для сценария)
     STATE["stocks"][(3, 15)] = 20
     STATE["stocks"][(5, 20)] = 7
+
+
+def _sql_values(text: str) -> list[list]:
+    """Разобрать VALUES (...), (...) из INSERT: строки в '...', целые, NULL."""
+    rows: list[list] = []
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] != "(":
+            i += 1
+            continue
+        i += 1
+        row: list = []
+        while i < n and text[i] != ")":
+            ch = text[i]
+            if ch == "'":
+                j, buf = i + 1, []
+                while j < n:
+                    if text[j] == "'" and j + 1 < n and text[j + 1] == "'":
+                        buf.append("'")
+                        j += 2
+                    elif text[j] == "'":
+                        break
+                    else:
+                        buf.append(text[j])
+                        j += 1
+                row.append("".join(buf))
+                i = j + 1
+            elif ch in ", \t\n\r":
+                i += 1
+            else:
+                m = re.match(r"-?\d+|NULL|null|TRUE|FALSE|true|false", text[i:])
+                if not m:
+                    raise ValueError(f"seed.sql: не разобрано значение около: {text[i:i + 30]!r}")
+                tok = m.group(0)
+                row.append(None if tok.lower() == "null" else
+                           (tok.lower() == "true") if tok.lower() in ("true", "false") else int(tok))
+                i += len(tok)
+        rows.append(row)
+        i += 1
+    return rows
+
+
+def seed_from_sql(path: Path) -> None:
+    """Склад из backend/seed.sql: ID = порядковый номер строки (serial), как в PostgreSQL."""
+    tables: dict[str, list[dict]] = {"products": [], "cells": [], "stocks": []}
+    insert = re.compile(r"INSERT\s+INTO\s+(\w+)\s*\(([^)]*)\)\s*VALUES\s*(.*?);\s*$",
+                        re.IGNORECASE | re.DOTALL | re.MULTILINE)
+    text = path.read_text(encoding="utf-8")
+    for m in insert.finditer(text):
+        table = m.group(1).lower()
+        if table not in tables:
+            continue
+        cols = [c.strip() for c in m.group(2).split(",")]
+        for values in _sql_values(m.group(3)):
+            tables[table].append(dict(zip(cols, values)))
+    products = []
+    for i, r in enumerate(tables["products"], start=1):
+        products.append({"id": r.get("id", i), "name": r["name"], "code": r["code"],
+                         "sku": r.get("sku") or "", "category": r.get("category") or "",
+                         "unit": r.get("unit") or ""})
+    cells = []
+    for i, r in enumerate(tables["cells"], start=1):
+        cells.append({"id": r.get("id", i), "address": r["address"], "zone": r["zone"],
+                      "x": r.get("x", 0), "y": r.get("y", 0), "capacity": r.get("capacity") or 0,
+                      "location_type": r.get("location_type") or ""})
+    pids, cids = {p["id"] for p in products}, {c["id"] for c in cells}
+    stocks = {}
+    for r in tables["stocks"]:
+        key = (r["product_id"], r["cell_id"])
+        if key[0] not in pids or key[1] not in cids or r["quantity"] < 0:
+            raise ValueError(f"seed.sql: некорректный остаток {r}")
+        stocks[key] = stocks.get(key, 0) + r["quantity"]
+    if not products or not cells:
+        raise ValueError(f"seed.sql: не найдены товары или ячейки в {path}")
+    STATE.clear()
+    STATE.update(cells=cells, products=products, stocks=stocks, tasks=[], operations=[],
+                 next_task=1, next_op=1, mode="backend", source=str(path))
 
 
 def seed_dataset(directory: Path) -> None:
@@ -175,6 +272,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not cell:
                     return self.err(404, "Ячейка не найдена")
                 out = []
+                if STATE.get("mode") == "backend":
+                    for (p, c), q in sorted(STATE["stocks"].items()):
+                        if c == cell["id"]:
+                            out.append({"product_id": p, "name": product_by_id(p)["name"], "quantity": q})
+                    return self.send(200, out)
                 for (p, c), q in STATE["stocks"].items():
                     if c == cell["id"] and q > 0:
                         pr = product_by_id(p)
@@ -199,7 +301,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.err(400, "Некорректный JSON")
         with LOCK:
             if path == "/api/_reset":
-                seed(self.server.dataset)
+                seed(self.server.dataset, self.server.seed_sql)
                 return self.send(200, {"ok": True})
             if path == "/api/tasks":
                 return self.create_task(data)
@@ -209,21 +311,31 @@ class Handler(BaseHTTPRequestHandler):
         self.err(404, "Маршрут не найден")
 
     def create_task(self, d):
+        # порядок проверок как в backend/handlers.go
         t = d.get("type")
         if t not in ("putaway", "transfer", "pick"):
-            return self.err(400, "type: ожидается putaway, transfer или pick")
+            return self.err(400, "неверный тип задания")
+        pid = d.get("product_id")
+        if pid is None or pid == "" or (isinstance(pid, int) and pid <= 0) or isinstance(pid, (bool, float)):
+            return self.err(400, "product_id обязателен")
         if not is_pos_int(d.get("planned_quantity")):
-            return self.err(400, "planned_quantity: нужно положительное целое число")
-        if not product_by_id(d.get("product_id")):
-            return self.err(404, "Товар не найден")
+            return self.err(400, "planned_quantity должен быть положительным")
         src, dst = d.get("from_cell_id"), d.get("to_cell_id")
         need_src, need_dst = t in ("transfer", "pick"), t in ("putaway", "transfer")
-        if need_src and not cell_by_id(src):
-            return self.err(404 if src is not None else 400, "Ячейка-источник не найдена")
-        if need_dst and not cell_by_id(dst):
-            return self.err(404 if dst is not None else 400, "Ячейка-назначение не найдена")
+        if t == "putaway" and dst is None:
+            return self.err(400, "для размещения нужна целевая ячейка")
+        if t == "pick" and src is None:
+            return self.err(400, "для отбора нужна исходная ячейка")
+        if t == "transfer" and (src is None or dst is None):
+            return self.err(400, "для перемещения нужны обе ячейки")
         if t == "transfer" and src == dst:
-            return self.err(400, "Источник и назначение совпадают")
+            return self.err(400, "ячейки источника и назначения должны различаться")
+        if not product_by_id(pid):
+            return self.err(404, "товар не найден")
+        if need_src and not cell_by_id(src):
+            return self.err(404, "ячейка не найдена")
+        if need_dst and not cell_by_id(dst):
+            return self.err(404, "ячейка не найдена")
         task = {"id": STATE["next_task"], "type": t, "product_id": d["product_id"],
                 "from_cell_id": src if need_src else None, "to_cell_id": dst if need_dst else None,
                 "planned_quantity": d["planned_quantity"], "status": "pending",
@@ -233,28 +345,29 @@ class Handler(BaseHTTPRequestHandler):
         self.send(201, task)
 
     def complete(self, tid, d):
-        task = next((t for t in STATE["tasks"] if t["id"] == tid), None)
-        if not task:
-            return self.err(404, "Задание не найдено")
-        if task["status"] == "completed":
-            return self.err(409, "Задание уже выполнено")
+        # порядок проверок как в backend/handlers.go
         qty = d.get("actual_quantity")
         if not is_pos_int(qty):
-            return self.err(400, "actual_quantity: нужно положительное целое число")
+            return self.err(400, "actual_quantity должен быть положительным")
+        task = next((t for t in STATE["tasks"] if t["id"] == tid), None)
+        if not task:
+            return self.err(404, "задание не найдено")
+        if task["status"] == "completed":
+            return self.err(409, "задание уже выполнено")
         pid = task["product_id"]
         if task["type"] == "pick":
             code = d.get("scanned_code")
             if not code:
-                return self.err(400, "scanned_code обязателен для отбора")
+                return self.err(400, "для отбора нужен scanned_code")
             p = next((p for p in STATE["products"] if barcode(p) == code), None)
             if not p:
-                return self.err(404, "Неизвестный код товара")
+                return self.err(404, "код не найден")
             if p["id"] != pid:
-                return self.err(422, f"Код принадлежит другому товару: {p['name']}")
+                return self.err(422, "код не соответствует товару задания")
         src, dst = task["from_cell_id"], task["to_cell_id"]
         st = STATE["stocks"]
         if src is not None and st.get((pid, src), 0) < qty:
-            return self.err(409, f"Недостаточно товара в ячейке: доступно {st.get((pid, src), 0)}")
+            return self.err(409, "недостаточно товара в ячейке")
         # проводка (атомарно под LOCK)
         if src is not None:
             st[(pid, src)] -= qty
@@ -267,15 +380,26 @@ class Handler(BaseHTTPRequestHandler):
               "from_address": address(cell_by_id(src)),
               "to_address": address(cell_by_id(dst)),
               "actual_quantity": qty, "created_at": now()}
+        if STATE.get("mode") == "backend":
+            op.pop("from_address", None)
+            op.pop("to_address", None)
         STATE["next_op"] += 1
         STATE["operations"].append(op)
         self.send(200, {"task": task, "operation": op})
 
 
-def make_server(host: str = "127.0.0.1", port: int = 8080, dataset: str | Path | None = None) -> ThreadingHTTPServer:
-    seed(dataset)
+_AUTO = object()
+
+
+def make_server(host: str = "127.0.0.1", port: int = 8080, dataset: str | Path | None = None,
+                seed_sql=_AUTO) -> ThreadingHTTPServer:
+    """seed_sql: путь к seed.sql; по умолчанию — SW_SEED_SQL или backend/seed.sql; None — без него."""
+    if seed_sql is _AUTO:
+        seed_sql = None if dataset is not None else default_seed_sql()
+    seed(dataset, seed_sql)
     server = ThreadingHTTPServer((host, port), Handler)
     server.dataset = dataset
+    server.seed_sql = seed_sql
     return server
 
 
@@ -283,10 +407,15 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=8080)
-    ap.add_argument("--dataset", type=Path, help="Путь к папке data/ набора организаторов")
+    ap.add_argument("--dataset", type=Path, help="Путь к папке data/ набора организаторов (CSV)")
+    ap.add_argument("--seed-sql", type=Path, help="seed.sql backend (по умолчанию backend/seed.sql)")
+    ap.add_argument("--synthetic", action="store_true", help="синтетический склад вместо seed.sql")
     a = ap.parse_args()
-    srv = make_server(a.host, a.port, a.dataset)
-    print(f"Mock API: http://{a.host}:{a.port}/api  (Ctrl+C — остановить)")
+    sql = None if a.synthetic else (a.seed_sql if a.seed_sql else _AUTO)
+    srv = make_server(a.host, a.port, a.dataset, sql)
+    src = STATE.get("source") or ("CSV " + str(a.dataset) if a.dataset else "синтетические данные")
+    print(f"Mock API: http://{a.host}:{a.port}/api  — {src}: товаров {len(STATE['products'])}, "
+          f"ячеек {len(STATE['cells'])}  (Ctrl+C — остановить)")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

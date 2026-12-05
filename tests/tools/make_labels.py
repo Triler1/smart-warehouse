@@ -5,12 +5,14 @@
   --json FILE   JSON {"products": [...], "cells": [...]} или файл со списком товаров
   --csv FILE    CSV товаров с колонками name,code (разделитель , или ;)
   иначе         живой API: --api http://localhost:8080 (GET /api/products, /api/cells)
-  --mock        встроенный mock (tests/mock_server.py) — для пробной печати
+  --seed-sql F  backend/seed.sql с данными организаторов (без запуска сервера)
+  --mock        встроенный mock (tests/mock_server.py; seed.sql, если он есть в репозитории)
 
 Примеры:
   pip install reportlab requests
   python tests/tools/make_labels.py --api http://localhost:8080 -o docs/labels.pdf
   python tests/tools/make_labels.py --csv data/products.csv --no-cells
+  python tests/tools/make_labels.py --seed-sql backend/seed.sql -o docs/labels.pdf
   python tests/tools/make_labels.py --mock -o labels-sample.pdf
 
 Код на этикетке — ровно поле barcode/code товара, поэтому сканер
@@ -81,7 +83,16 @@ def load_mock() -> tuple[list[dict], list[dict]]:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import mock_server
 
-    mock_server.seed()
+    mock_server.seed(seed_sql=mock_server.default_seed_sql())
+    return mock_server.STATE["products"], mock_server.STATE["cells"]
+
+
+def load_seed_sql(path: str) -> tuple[list[dict], list[dict]]:
+    """Товары и ячейки прямо из backend/seed.sql — без запуска сервера."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import mock_server
+
+    mock_server.seed_from_sql(Path(path))
     return mock_server.STATE["products"], mock_server.STATE["cells"]
 
 
@@ -153,7 +164,9 @@ def product_pages(c: canvas.Canvas, products: list[dict], font: str) -> None:
                                  humanReadable=False, quiet=False)
         bc.drawOn(c, x + pad, y + 9 * mm)
         c.setFont(font, 8)
-        c.drawString(x + pad, y + 4 * mm, code)
+        sku = str(p.get("sku") or "")
+        # артикул различает товары с одинаковым названием («Вода питьевая» ×3)
+        c.drawString(x + pad, y + 4 * mm, f"{code}   {sku}" if sku else code)
         # QR справа
         draw_qr(c, code, x + lw - pad - 19 * mm, y + 4 * mm, 19 * mm)
     c.showPage()
@@ -189,11 +202,14 @@ def main() -> None:
     src.add_argument("--mock", action="store_true")
     src.add_argument("--json")
     src.add_argument("--csv")
+    src.add_argument("--seed-sql", help="backend/seed.sql с данными организаторов")
     ap.add_argument("-o", "--out", default="labels.pdf")
     ap.add_argument("--no-cells", action="store_true", help="не печатать этикетки ячеек")
     a = ap.parse_args()
 
-    if a.mock:
+    if a.seed_sql:
+        products, cells = load_seed_sql(a.seed_sql)
+    elif a.mock:
         products, cells = load_mock()
     elif a.json:
         products, cells = load_json(a.json)

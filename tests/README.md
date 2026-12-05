@@ -22,9 +22,16 @@ pip install -r tests/requirements.txt
 SW_USE_MOCK=1 python -m pytest tests          # Windows PowerShell: $env:SW_USE_MOCK=1; python -m pytest tests
 ```
 
-**На исходном наборе организаторов (100 товаров и 40 ячеек):**
+Mock по умолчанию загружает данные организаторов из `backend/seed.sql` (100 товаров, 40 ячеек
+`A-1-1 … B-1-20`) и отвечает так же, как Go-backend: целые ID, поля `code`, `address`, `x`, `y`, `sku`, `unit`,
+те же коды и тексты ошибок, `{task, operation}` в ответе подтверждения. Если `backend/seed.sql` в ветке нет,
+укажите путь явно: `SW_SEED_SQL=путь/к/seed.sql`. Без него mock берёт синтетический склад.
+Товар сценария — `SKU-0001` «Вода питьевая» (код `2000000000013`); ячейки `A-1-1` и `A-1-2` в seed пустые,
+поэтому сценарий даёт ровно 10/0 → 6/4 → 6/1.
 
-Распакуйте архив и укажите папку с файлами `products.csv`, `locations.csv` и `inventory_initial.csv`.
+**На исходных CSV организаторов (строковые ID):**
+
+Если нужен формат с ID `P0001`/`A-1-1` из исходного архива — укажите папку с `products.csv`, `locations.csv` и `inventory_initial.csv`.
 
 ```bash
 SW_USE_MOCK=1 SW_DATASET_DIR="/путь/к/data" python -m pytest tests
@@ -55,7 +62,8 @@ python -m pytest tests -v --junitxml=tests/reports/junit.xml | tee tests/reports
 |---|---|---|
 | `SW_API_URL` | `http://localhost:8080` | Базовый адрес API |
 | `SW_USE_MOCK` | — | `1` — поднять встроенный mock |
-| `SW_DATASET_DIR` | — | Папка CSV организаторов для mock |
+| `SW_SEED_SQL` | `backend/seed.sql`, если есть | seed.sql для mock (формат Go-backend) |
+| `SW_DATASET_DIR` | — | Папка CSV организаторов для mock (строковые ID) |
 | `SW_PRODUCT_CODE` | SKU-0001, иначе первый товар | Товар для сценария |
 | `SW_CELL_A` / `SW_CELL_B` | `А-1-1` / `А-1-2` | Ячейки сценария (кириллица/латиница не важна) |
 | `SW_SPARE_CELL` | последняя ячейка | Ячейка для негативных тестов |
@@ -71,11 +79,13 @@ python -m pytest tests -v --junitxml=tests/reports/junit.xml | tee tests/reports
 ## Mock для фронтенда
 
 ```bash
-python tests/mock_server.py --port 8080   # доступен в локальной сети: http://<IP>:8080/api
-curl -X POST http://localhost:8080/api/_reset   # вернуть начальные данные
+python tests/mock_server.py --port 8080                            # seed.sql организаторов, http://<IP>:8080/api
+python tests/mock_server.py --seed-sql путь/к/seed.sql --port 8080   # явный путь к seed.sql
+python tests/mock_server.py --synthetic --port 8080                # синтетика: 24 ячейки А-1-1…Б-3-4, 12 товаров
+curl -X POST http://localhost:8080/api/_reset                      # вернуть начальные данные
 ```
 
-Склад mock: зоны А и Б, 24 ячейки (`А-1-1` … `Б-3-4`), 12 товаров с кодами `4600000000001…`.
+При запуске mock пишет, какие данные загружены и сколько товаров/ячеек.
 
 Для демонстрации с данными организаторов:
 
@@ -91,10 +101,13 @@ LAN-IP компьютера в `mobile/.env` (`VITE_API_BASE_URL=http://<IP>:808
 ```bash
 pip install reportlab requests
 python tests/tools/make_labels.py --api http://localhost:8080 -o docs/labels.pdf   # из живого API
+python tests/tools/make_labels.py --seed-sql backend/seed.sql -o labels.pdf       # из seed.sql без сервера
 python tests/tools/make_labels.py --csv data/products.csv --no-cells              # из CSV организаторов (name,code)
 python tests/tools/make_labels.py --mock -o labels-sample.pdf                      # пробная печать
 ```
 
 На этикетке товара — Code 128 и QR со значением поля `barcode` или `code` (ровно то, что ждёт `GET /api/products/by-code/{code}`),
 на этикетке ячейки — крупный адрес и QR с адресом. Печатать в масштабе 100%, без «подогнать под страницу».
-Для демо распечатать этикетку товара сценария и этикетку **другого** товара (для проверки ошибки).
+Под кодом напечатан артикул (SKU): в данных организаторов есть товары с одинаковыми названиями.
+Для демо распечатать этикетку товара сценария (`SKU-0001` «Вода питьевая», `2000000000013`) и этикетку
+**другого** товара, например `SKU-0002` «Рис длиннозёрный», `2000000000022` (для проверки ошибки).
