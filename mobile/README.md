@@ -1,24 +1,40 @@
 # Мобильное приложение Smart Warehouse
 
-React, TypeScript, Vite и Capacitor 8.
+React 19, TypeScript, Vite 7 и Capacitor 8. Рабочее место кладовщика: список заданий, размещение, перемещение, отбор, проверка штрихкода, голосовые запросы и озвучка.
 
-```sh
+## Запуск
+
+```bash
 npm ci
-npm run dev
 ```
 
-Для подключения к API скопируйте `.env.example` в `.env` и укажите
-LAN-адрес сервера в `VITE_API_BASE_URL`.
+Создайте локальный файл `.env` на основе `.env.example`:
 
-На компьютере с Android Studio:
+```dotenv
+VITE_API_BASE_URL=http://192.168.1.10:8080
+VITE_USE_MOCK=false
+```
 
-```sh
-npm run android:init  # только если папка android отсутствует
+Замените IP на актуальный LAN-адрес компьютера с backend. Телефон и сервер должны быть в одной локальной сети. Для эмулятора на компьютере с backend можно использовать `http://10.0.2.2:8080`.
+
+На компьютере с Android Studio (JDK 21, Android SDK 36):
+
+```bash
 npm run android:sync
 npm run android:open
 ```
 
-Навигация и голосовой экран находятся в `src/App.tsx` и
-`src/features/voice/VoiceView.tsx`. Установка нативных плагинов,
-настройка разрешений и инструкции для демонстрации голосового запроса
-описаны в [README голосового модуля](src/features/voice/README.md).
+Выберите физическое устройство и запустите `app`. После изменения `.env` повторите sync и сборку. При запросе разрешений подтвердите доступ к камере и микрофону.
+
+В браузере: `npm run dev`, для проверки сборки: `npm run build`. Нативное сканирование и озвучку следует проверять на телефоне.
+
+## Код
+
+- `src/App.tsx` — переключение между заданиями и голосом.
+- `src/features/tasks/` — список и исполнение заданий, сканирование.
+- `src/features/voice/` — распознавание, поиск по API, озвучка.
+- `src/api.ts` — общий HTTP-клиент.
+
+В конфигурации Capacitor включён CapacitorHttp для локального демонстрационного сервера. Для промышленного сервера используйте HTTPS.
+
+[Голосовой модуль](src/features/voice/README.md) · [Интеграция](../docs/integration.md) · [API](../docs/api.md).

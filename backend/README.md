@@ -16,8 +16,8 @@ REST API системы адресного хранения склада. Еди
 
 ```mermaid
 flowchart LR
-    D[Десктоп Electron] --> A[REST API Go]
-    M[Мобила Capacitor] --> A
+    D[Десктоп Wails] --> A[REST API Go]
+    M[Мобильный клиент Capacitor] --> A
     A --> P[(PostgreSQL)]
 ```
 
@@ -33,7 +33,7 @@ flowchart LR
     C[Клиент] -->|localhost:8080| A
 ```
 
-Контейнеры общаются по имени сервиса: приложение знает базу как `postgres`, а не `localhost`. Снаружи база не видна — наружу торчит только порт `8080` (API).
+Контейнеры общаются по имени сервиса: приложение знает базу как `postgres`, а не `localhost`. Порт API 8080 доступен клиентам; порт PostgreSQL 5433 привязан только к loopback хоста (127.0.0.1).
 
 ## Запросы
 
@@ -73,7 +73,7 @@ docker compose up -d
 docker compose down
 ```
 
-Остановить и стереть базу полностью:
+**Только для отдельной одноразовой тестовой базы**, если данные можно удалить:
 
 ```bash
 docker compose down -v
@@ -96,3 +96,5 @@ go test ./...
 ## Стек
 
 Go 1.26 · net/http · pgx/v5 · PostgreSQL 16 · Docker Compose
+
+[Общая архитектура](../docs/architecture.md) · [REST API](../docs/api.md) · [Интеграция](../docs/integration.md)
