@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f5f2; color: #182c23; font-family: system-ui, sans-serif; }
+#app > header { background: #183b30; color: white; padding: calc(24px + env(safe-area-inset-top)) 18px 18px; font-weight: 700; }
+main { padding: 20px; padding-bottom: 88px; }
+nav { position: fixed; bottom: 0; width: 100%; display: flex; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); gap: 8px; background: white; }
+button { flex: 1; padding: 14px; border: 0; border-radius: 8px; background: #eef1ec; color: #183b30; font-weight: 600; }
+button.selected { background: #d9f0b9; }
+button:disabled { opacity: .6; }
