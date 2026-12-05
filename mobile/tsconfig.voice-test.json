@@ -16,6 +16,7 @@
     "outDir": ".voice-test"
   },
   "include": [
-    "tests/voice/**/*.ts"
+    "tests/voice/**/*.ts",
+    "tests/cells/**/*.ts"
   ]
 }

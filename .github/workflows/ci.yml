@@ -44,7 +44,7 @@ jobs:
       - run: go test ./...
 
   mobile:
-    name: Mobile (сборка + автотесты голоса)
+    name: Mobile (сборка + автотесты голоса и ячеек)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -59,6 +59,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:voice
+      - run: npm run test:cells
 
   desktop:
     name: Desktop (сборка интерфейса)

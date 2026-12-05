@@ -1,5 +1,5 @@
 """
-Этикетки для демонстрации: товары (Code 128 + QR) и ячейки (QR), PDF A4 для печати.
+Этикетки для демонстрации: товары и ячейки (Code 128 + QR), PDF A4 для печати.
 
 Источник данных (по приоритету):
   --json FILE   JSON {"products": [...], "cells": [...]} или файл со списком товаров
@@ -13,12 +13,13 @@
   python tests/tools/make_labels.py --api http://localhost:8080 -o docs/labels.pdf
   python tests/tools/make_labels.py --csv data/products.csv --no-cells
   python tests/tools/make_labels.py --seed-sql backend/seed.sql -o docs/labels.pdf
+  python tests/tools/make_labels.py --seed-sql backend/seed.sql --cells-only --cell A-1-1 --cell A-1-2
   python tests/tools/make_labels.py --mock -o labels-sample.pdf
 
 Код на этикетке — ровно поле barcode/code товара, поэтому сканер
 вернёт строку, которую принимает GET /api/products/by-code/{code}.
 Code 128 кодирует любую строку; QR продублирован на случай, если сканер настроен только на QR.
-Для ячеек в QR записан адрес (например, А-1-1) — для подтверждения адреса сканом ячейки.
+Для ячеек в QR и Code 128 записан адрес из справочника (например, A-1-1).
 """
 from __future__ import annotations
 
@@ -173,9 +174,9 @@ def product_pages(c: canvas.Canvas, products: list[dict], font: str) -> None:
 
 
 def cell_pages(c: canvas.Canvas, cells: list[dict], font: str) -> None:
-    """4 × 6 этикеток ячеек 50 × 46 мм: крупный адрес + QR с адресом."""
-    cols, rows = 4, 6
-    lw, lh = 50 * mm, 46 * mm
+    """2 × 5 этикеток ячеек 95 × 52 мм: крупный адрес + два сканируемых кода."""
+    cols, rows = 2, 5
+    lw, lh = 95 * mm, 52 * mm
     x0 = (A4[0] - cols * lw) / 2
     y0 = A4[1] - (A4[1] - rows * lh) / 2
     for i, cell in enumerate(cells):
@@ -189,9 +190,24 @@ def cell_pages(c: canvas.Canvas, cells: list[dict], font: str) -> None:
         c.rect(x, y, lw, lh)
         c.setDash()
         addr = str(cell.get("address") or cell["id"])
-        c.setFont(font, 20)
-        c.drawCentredString(x + lw / 2, y + lh - 11 * mm, addr)
-        draw_qr(c, addr, x + (lw - 28 * mm) / 2, y + 3 * mm, 28 * mm)
+        label, fs = fit_text(c, addr, font, 23, lw - 8 * mm)
+        c.setFont(font, fs)
+        c.drawCentredString(x + lw / 2, y + lh - 11 * mm, label)
+        # Code 128 поддерживает ASCII-адреса. Для других адресов сохраняем QR без потерь.
+        if addr.isascii():
+            pad = 4 * mm
+            qr_size = 29 * mm
+            qr_x = x + lw - pad - qr_size
+            draw_qr(c, addr, qr_x, y + 5 * mm, qr_size)
+            max_width = qr_x - x - 2 * pad
+            bc = code128.Code128(addr, barHeight=18 * mm, barWidth=0.33 * mm, humanReadable=False)
+            if bc.width > max_width:
+                bc = code128.Code128(addr, barHeight=18 * mm, barWidth=0.33 * mm * max_width / bc.width, humanReadable=False)
+            bc.drawOn(c, x + pad + max(0, (max_width - bc.width) / 2), y + 9 * mm)
+            c.setFont(font, 8)
+            c.drawCentredString(x + pad + max_width / 2, y + 5 * mm, "Code 128")
+        else:
+            draw_qr(c, addr, x + (lw - 29 * mm) / 2, y + 5 * mm, 29 * mm)
     c.showPage()
 
 
@@ -204,7 +220,10 @@ def main() -> None:
     src.add_argument("--csv")
     src.add_argument("--seed-sql", help="backend/seed.sql с данными организаторов")
     ap.add_argument("-o", "--out", default="labels.pdf")
-    ap.add_argument("--no-cells", action="store_true", help="не печатать этикетки ячеек")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--no-cells", action="store_true", help="не печатать этикетки ячеек")
+    mode.add_argument("--cells-only", action="store_true", help="печать только этикеток ячеек")
+    ap.add_argument("--cell", action="append", default=[], help="адрес ячейки для печати (можно повторять)")
     a = ap.parse_args()
 
     if a.seed_sql:
@@ -217,17 +236,28 @@ def main() -> None:
         products, cells = load_csv(a.csv), []
     else:
         products, cells = load_api(a.api)
-    if not products:
+    if a.cell:
+        if a.no_cells:
+            ap.error("--cell нельзя использовать с --no-cells")
+        addresses = {addr.strip().upper() for addr in a.cell}
+        cells = [cell for cell in cells if str(cell.get("address") or cell["id"]).upper() in addresses]
+        missing = addresses - {str(cell.get("address") or cell["id"]).upper() for cell in cells}
+        if missing:
+            sys.exit("Не найдены ячейки: " + ", ".join(sorted(missing)))
+    if not products and not a.cells_only:
         sys.exit("Нет товаров: проверьте источник данных")
+    if a.cells_only and not cells:
+        sys.exit("Нет ячеек: проверьте источник данных")
 
     font = register_font()
     c = canvas.Canvas(a.out, pagesize=A4)
     c.setTitle("Smart WareHouse — этикетки")
-    product_pages(c, products, font)
+    if not a.cells_only:
+        product_pages(c, products, font)
     if cells and not a.no_cells:
         cell_pages(c, cells, font)
     c.save()
-    print(f"Готово: {a.out} — товаров {len(products)}, ячеек {0 if a.no_cells else len(cells)}")
+    print(f"Готово: {a.out} — товаров {0 if a.cells_only else len(products)}, ячеек {0 if a.no_cells else len(cells)}")
 
 
 if __name__ == "__main__":

@@ -1,3 +1,22 @@
 .tasks-toolbar .refresh{background:#fff;border-color:#c5dde5;color:var(--blue);padding:0 11px;white-space:nowrap;font-size:12px;box-shadow:0 2px 6px #092c3420}
 .tasks-view{display:flex;flex-direction:column;gap:13px;width:100%;max-width:680px;margin:0 auto}.task-card,.card,.scan,.back,.connection-card{background:#fffffff5;border:1px solid var(--line);border-radius:12px;box-shadow:0 3px 10px #0a4a630b}.task-card{display:flex;flex-direction:column;text-align:left;width:100%;gap:12px;padding:15px;align-items:stretch}.task-card:active{border-color:var(--teal);background:#f8fcfd}.task-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.task-card strong{font:750 16px/1.35 "Montserrat Variable",sans-serif;overflow-wrap:anywhere}.badge{background:#ffe9b0;color:#5b440c;border-radius:20px;padding:4px 10px;text-transform:uppercase;font-size:10px;line-height:1.25;font-weight:800;letter-spacing:.05em;display:inline-flex;align-self:flex-start;white-space:nowrap}.badge.completed{color:#075b58;background:#d7f4ed}.route{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:400;color:var(--muted)}.route>span{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.route b{color:var(--ink);font-weight:700;text-align:right;overflow-wrap:anywhere}.empty{padding:24px 12px;text-align:center;color:var(--muted);font-size:14px}.completed-card{cursor:default}.connection-card{padding:14px;border-color:#c38b85;color:#9d4439;display:grid;gap:10px;font-size:14px}.connection-card button{color:var(--blue)}
 .task-detail{gap:12px}.back{width:100%;text-align:left;padding:10px 14px;color:var(--blue)}.card,.scan{padding:14px}.card h2{font-size:16px;margin:10px 0 12px;overflow-wrap:anywhere}dl{margin:0}.card dl{display:grid;gap:8px;font-size:13px}.card dl>div{display:flex;justify-content:space-between;gap:8px}.card dt{color:var(--muted)}.card dd{margin:0;font-weight:700;text-align:right}.field{display:flex;flex-direction:column;gap:7px;font-size:14px;font-weight:750}.field input{width:100%;font-weight:600}.scan h3{font-size:15px;margin-bottom:10px}.scan-button{background:var(--blue);border-color:var(--blue);color:#fff;width:100%;min-height:48px;text-transform:uppercase;font-size:13px;letter-spacing:.04em;margin:0 0 10px}.manual{display:flex;gap:8px;align-items:center}.manual input{flex:1}.manual button{padding:0 10px}.scan .manual input{border-color:#e5bb62}.primary{margin-top:auto;min-height:50px;width:100%;background:var(--blue);border:1px solid var(--blue);color:white;text-transform:uppercase;letter-spacing:.04em}.primary:disabled{background:#9fb7c0;border-color:#9fb7c0;opacity:1;color:white}.hint{font-size:12px;color:#856515;line-height:1.45}.success{color:#07665a;font-size:13px;padding:8px 0}.error{color:#9d4439;font-size:13px;line-height:1.4;overflow-wrap:anywhere}.scan .error{margin-bottom:9px}
+.cell-checks-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cell-checks .cell-checks-heading h3{margin:0}
+.check-progress{flex:none;background:#e6f1f5;color:var(--blue);border-radius:12px;padding:4px 10px;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums}
+.check-progress.verified{color:#07665a;background:#d7f4ed}
+.cell-checks-hint{margin:6px 0 12px;color:var(--muted);font-size:12px;line-height:1.45}
+.cell-step{border:1px solid var(--line);border-radius:10px;padding:11px;background:#f7fbfc}
+.cell-step+.cell-step{margin-top:10px}
+.cell-step.verified{border-color:#9ed7c8;background:#f0faf7}
+.cell-step-heading{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.cell-step-heading>div{flex:1;min-width:0;display:grid;gap:3px}
+.cell-step-heading>div span{color:var(--muted);font-size:11px}
+.cell-step-heading strong{font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.cell-step-index{display:grid;place-items:center;flex:none;width:30px;height:30px;background:#dfeef3;color:var(--blue);border-radius:50%;font-weight:750;font-size:13px}
+.cell-step.verified .cell-step-index{background:#d7f4ed;color:#07665a}
+.cell-verified{font-size:11px;color:#07665a;font-weight:700;white-space:nowrap}
+.cell-step.verified .cell-scan-button{background:#fff;color:#07665a;border-color:#9ed7c8}
+.cell-step .manual input{width:0;flex:1;min-width:0}
+.cell-step .hint,.product-lock-hint{margin-bottom:9px}
+.cell-step .cell-check-error{margin:9px 0 0}
