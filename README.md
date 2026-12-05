@@ -153,6 +153,16 @@ SW_API_URL=http://localhost:8080 python -m pytest tests -q
 
 Тесты изменяют остатки и задания. Не запускайте их на подготовленной базе для защиты. Подробнее: [tests/README.md](tests/README.md).
 
+Проверка демо-базы **только на чтение** (безопасно перед защитой), отчёт для презентации и автотесты голосового модуля:
+
+```bash
+SW_API_URL=http://localhost:8080 python -m pytest tests -m readonly -v   # 12 проверок, без POST-запросов
+python tests/run_report.py                                              # tests/reports/summary.md — таблица для слайда
+cd mobile && npm run test:voice                                         # 59 тестов разбора речи и ответов
+```
+
+Те же проверки автоматически запускаются на GitHub при каждом push и pull request (`.github/workflows/ci.yml`).
+
 ## Структура репозитория
 
 | Каталог | Содержимое |

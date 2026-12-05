@@ -119,8 +119,9 @@ def _sql_values(text: str) -> list[list]:
     return rows
 
 
-def seed_from_sql(path: Path) -> None:
-    """Склад из backend/seed.sql: ID = порядковый номер строки (serial), как в PostgreSQL."""
+def parse_seed_sql(path: Path) -> dict:
+    """Разобрать backend/seed.sql: ID = порядковый номер строки (serial), как в PostgreSQL.
+    Возвращает {products, cells, stocks}; глобальное состояние mock не трогает."""
     tables: dict[str, list[dict]] = {"products": [], "cells": [], "stocks": []}
     insert = re.compile(r"INSERT\s+INTO\s+(\w+)\s*\(([^)]*)\)\s*VALUES\s*(.*?);\s*$",
                         re.IGNORECASE | re.DOTALL | re.MULTILINE)
@@ -151,6 +152,13 @@ def seed_from_sql(path: Path) -> None:
         stocks[key] = stocks.get(key, 0) + r["quantity"]
     if not products or not cells:
         raise ValueError(f"seed.sql: не найдены товары или ячейки в {path}")
+    return {"products": products, "cells": cells, "stocks": stocks}
+
+
+def seed_from_sql(path: Path) -> None:
+    """Загрузить склад mock из backend/seed.sql."""
+    data = parse_seed_sql(path)
+    products, cells, stocks = data["products"], data["cells"], data["stocks"]
     STATE.clear()
     STATE.update(cells=cells, products=products, stocks=stocks, tasks=[], operations=[],
                  next_task=1, next_op=1, mode="backend", source=str(path))

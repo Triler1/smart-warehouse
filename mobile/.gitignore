@@ -1,0 +1,2 @@
+# Сборка автотестов голосового модуля (npm run test:voice)
+.voice-test/

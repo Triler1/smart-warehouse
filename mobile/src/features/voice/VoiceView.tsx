@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { isRussianTtsAvailable, listenOnce, openTtsInstall, speak, stopListening, VoiceError } from './speech'
+import { isRussianTtsAvailable, listenOnce, openTtsInstall, speak, stopListening, stopSpeaking, VoiceError } from './speech'
+import { addToHistory, loadHistory, saveHistory, type HistoryItem } from './history'
 import { EXTRA_HINTS, HINT_PHRASE, runVoiceQuery, type VoiceResult } from './voiceQuery'
 import { WaveIcon } from '../../components/BrandIcons'
+import VoiceSettingsPanel from './VoiceSettingsPanel'
 import './voice.css'
 
 export default function VoiceView() {
@@ -11,6 +13,8 @@ export default function VoiceView() {
   const [error, setError] = useState('')
   const [manual, setManual] = useState('')
   const [ttsMissing, setTtsMissing] = useState(false)
+  const [history, setHistory] = useState<HistoryItem[]>(() => loadHistory())
+  const last = useRef<VoiceResult | null>(null)
   const request = useRef(0)
   const mounted = useRef(true)
   const active = (id: number) => mounted.current && request.current === id
@@ -20,7 +24,7 @@ export default function VoiceView() {
   useEffect(() => {
     mounted.current = true
     void isRussianTtsAvailable().then(available => { if (mounted.current) setTtsMissing(!available) })
-    return () => { mounted.current = false; request.current++; void stopListening() }
+    return () => { mounted.current = false; request.current++; void stopListening(); void stopSpeaking() }
   }, [])
 
   async function say(text: string) {
@@ -35,9 +39,13 @@ export default function VoiceView() {
     setLoading(true)
     setError('')
     try {
-      const response = await runVoiceQuery(phrases)
+      const response = await runVoiceQuery(phrases, last.current)
       if (!active(id)) return
       setResult(response)
+      if (response.intent !== 'repeat') {
+        last.current = response
+        if (response.status !== 'error') setHistory(current => saveHistory(addToHistory(current, response)))
+      }
       void say(response.answer)
     } catch (e) {
       if (active(id)) setError(e instanceof Error ? e.message : String(e))
@@ -80,7 +88,7 @@ export default function VoiceView() {
   return <section className="voice">
     <header className="voice__head">
       <p className="voice__hint">Нажмите кнопку и скажите:<br/>«{HINT_PHRASE}»</p>
-      <p className="voice__extra">Ещё: {EXTRA_HINTS.map(h => <span key={h}>«{h}» </span>)}</p>
+      <p className="voice__extra">Ещё: {EXTRA_HINTS.map(h => <span key={h}>«{h}» </span>)}«Повтори»</p>
     </header>
     <button className={['mic', listening && 'mic--active', loading && 'mic--busy'].filter(Boolean).join(' ')}
       disabled={loading} aria-label={listening ? 'Остановить' : 'Говорить'} data-testid="voice-mic" onClick={onMic}>
@@ -107,6 +115,17 @@ export default function VoiceView() {
       {result.status === 'error' ? <button type="button" className="link" disabled={loading || listening} onClick={() => void handle([result.heard], ++request.current)}>Повторить запрос</button> : <button type="button" className="link" onClick={() => say(result.answer)}>🔊 Повторить ответ</button>}
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
+    {history.length > 0 && <section className="voice-history" aria-label="Последние запросы">
+      <h2>Последние запросы</h2>
+      <ul>{history.map(item => <li key={item.at + item.phrase}>
+        <button type="button" className="voice-history__item" disabled={loading || listening}
+          onClick={() => void handle([item.phrase], ++request.current)}>
+          <span className="voice-history__phrase">«{item.phrase}»</span>
+          {item.subject && <span className="voice-history__subject">{item.subject}</span>}
+        </button>
+      </li>)}</ul>
+    </section>}
+    <VoiceSettingsPanel/>
     {ttsMissing && <p className="warn">Русский голос для озвучки не установлен. <button className="link" type="button" onClick={() => void openTtsInstall()}>Установить</button></p>}
   </section>
 }

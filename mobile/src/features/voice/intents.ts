@@ -5,12 +5,14 @@
  *   cell     — «Остатки в ячейке А-1-1» (обязательная по ТЗ)
  *   product  — «Где лежит шампунь», «Найди гречку», «Где товар маркер»
  *   tasks    — «Мои задания», «Какие задания», «Сколько заданий»
+ *   repeat   — «Повтори», «Ещё раз», «Не расслышал» — повторить последний ответ
  */
 
 export type Intent =
   | { kind: 'cell' }
   | { kind: 'product'; query: string }
   | { kind: 'tasks' }
+  | { kind: 'repeat' }
   | { kind: 'unknown' }
 
 export interface ProductLike {
@@ -34,6 +36,7 @@ const W = (body: string) => new RegExp(`(?:^|\\s)(?:${body})(?=\\s|$)`, 'u')
 const PRODUCT_TRIGGERS = [W('где'), W('найди|найти|поиск|ищи')]
 const TASKS_RE = W('задани[яйеию]?|заданий|задач[аиу]?|задачи')
 const CELL_RE = /(?:^|\s)(?:остат|ячейк|содержим)/u
+const REPEAT_RE = /^(?:(?:пожалуйста|можно|а)\s+)?(?:повтори(?:те)?|ещ[её]\s+раз|не\s+(?:расслышал[аи]?|понял[аи]?)|что\s+ты\s+сказал[аи]?)(?:\s+(?:пожалуйста|ответ|еще\s+раз|ещ[её]))*$/u
 
 const PRODUCT_FILLER = new Set([
   'где', 'сейчас', 'лежит', 'лежат', 'находится', 'находятся', 'хранится', 'хранятся', 'стоит',
@@ -44,6 +47,7 @@ const PRODUCT_FILLER = new Set([
 export function detectIntent(phrase: string): Intent {
   const t = norm(phrase)
   if (!t) return { kind: 'unknown' }
+  if (REPEAT_RE.test(t)) return { kind: 'repeat' }
   if (TASKS_RE.test(t) && !CELL_RE.test(t)) return { kind: 'tasks' }
   if (CELL_RE.test(t)) return { kind: 'cell' }
   if (PRODUCT_TRIGGERS.some((re) => re.test(t))) {
