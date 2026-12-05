@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "android:init": "npm run build && cap add android",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
     "@capacitor-mlkit/barcode-scanning": "^8.2.2",
     "@capacitor/android": "^8.0.0",
     "@capacitor/core": "^8.0.0",

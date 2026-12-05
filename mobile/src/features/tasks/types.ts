@@ -14,8 +14,12 @@ export interface WarehouseTask {
 
 export interface Product {
   id: number
+  sku?: string
   name: string
-  code: string
+  barcode?: string
+  category?: string
+  unit?: string
+  code?: string
 }
 
 export interface Cell {
@@ -29,6 +33,7 @@ export interface Cell {
 export interface TaskDisplay {
   task: WarehouseTask
   productName: string
+  unit: string
   fromAddress: string
   toAddress: string
 }

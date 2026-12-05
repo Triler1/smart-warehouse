@@ -19,9 +19,33 @@ const mockCells: Cell[] = [
 ]
 
 const mockProducts: Product[] = [
-  { id: 101, name: 'Терминал сбора данных', code: '4600000000001' },
-  { id: 102, name: 'Принтер этикеток Zebra', code: '4600000000002' },
-  { id: 103, name: 'Сканер штрихкодов Honeywell', code: '4601234567890' }
+  {
+    id: 101,
+    sku: 'P0101',
+    name: 'Терминал сбора данных',
+    barcode: '4600000000001',
+    code: '4600000000001',
+    category: 'Оборудование',
+    unit: 'шт.'
+  },
+  {
+    id: 102,
+    sku: 'P0102',
+    name: 'Принтер этикеток Zebra',
+    barcode: '4600000000002',
+    code: '4600000000002',
+    category: 'Оборудование',
+    unit: 'шт.'
+  },
+  {
+    id: 103,
+    sku: 'P0103',
+    name: 'Сканер штрихкодов Honeywell',
+    barcode: '4601234567890',
+    code: '4601234567890',
+    category: 'Оборудование',
+    unit: 'шт.'
+  }
 ]
 
 let mockTasks: WarehouseTask[] = [
@@ -58,9 +82,9 @@ let mockTasks: WarehouseTask[] = [
 ]
 
 function mockGetProductByCode(code: string) {
-  const product = mockProducts.find((item) => item.code === code)
+  const product = mockProducts.find((item) => item.barcode === code || item.code === code)
   if (!product) throw new ApiError('Неизвестный код', 404)
-  return { ...product, barcode: product.code }
+  return { ...product, barcode: product.barcode ?? product.code }
 }
 
 function mockCompleteTask(id: number, actualQuantity: number) {

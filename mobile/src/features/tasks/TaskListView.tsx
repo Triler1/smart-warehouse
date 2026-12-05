@@ -58,6 +58,10 @@ export default function TaskListView({ onSelect }: Props) {
     return productById.get(task.product_id)?.name ?? `Товар #${task.product_id}`
   }
 
+  function productUnit(task: WarehouseTask) {
+    return productById.get(task.product_id)?.unit || 'шт.'
+  }
+
   function cellAddress(id: number | null) {
     if (id === null) return '—'
     return cellById.get(id)?.address ?? `Ячейка #${id}`
@@ -67,6 +71,7 @@ export default function TaskListView({ onSelect }: Props) {
     onSelect({
       task,
       productName: productName(task),
+      unit: productUnit(task),
       fromAddress: cellAddress(task.from_cell_id),
       toAddress: cellAddress(task.to_cell_id)
     })
@@ -89,7 +94,7 @@ export default function TaskListView({ onSelect }: Props) {
         <button key={task.id} className="task-card" type="button" onClick={() => selectTask(task)}>
           <span className="task-head">
             <span className={`badge ${task.type}`}>{TASK_TYPE_LABELS[task.type]}</span>
-            <span className="quantity">{task.planned_quantity} шт.</span>
+            <span className="quantity">{task.planned_quantity} {productUnit(task)}</span>
           </span>
           <strong>{productName(task)}</strong>
           <span className="route">

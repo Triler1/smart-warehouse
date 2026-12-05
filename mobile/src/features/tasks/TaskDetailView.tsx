@@ -126,7 +126,7 @@ export default function TaskDetailView({ selection, onBack, onCompleted }: Props
         <dl>
           <div>
             <dt>Плановое количество</dt>
-            <dd>{task.planned_quantity} шт.</dd>
+            <dd>{task.planned_quantity} {selection.unit}</dd>
           </div>
           <div>
             <dt>Ячейка-источник</dt>
