@@ -7,8 +7,8 @@ Smart Warehouse Management System (WMS) for Hack iN Home 2026 — inventory trac
 | Папка | Назначение |
 |---|---|
 | backend/ | Go REST API, PostgreSQL, Docker Compose |
-| desktop/ | Vue 3 + TypeScript + Electron, интерфейс оператора и карта |
-| mobile/ | Vue 3 + TypeScript + Capacitor, приложение кладовщика |
+| desktop/ | React + TypeScript + Vite + Wails 3, интерфейс оператора и карта |
+| mobile/ | React + TypeScript + Vite + Capacitor, приложение кладовщика |
 | tests/ | Python + pytest, проверка контрольных сценариев |
 | data/ | Синтетические тестовые данные и этикетки |
 | docs/ | Контракт API, архитектура, материалы защиты |
@@ -24,12 +24,19 @@ cd smart-warehouse
 
 ### Десктоп (на macOS, Windows или Linux)
 
+Для нативной сборки нужны Go 1.26+ и системные зависимости Wails 3
+([инструкция](https://v3.wails.io/quick-start/installation/)).
+На macOS достаточно Xcode Command Line Tools, на Windows требуется WebView2.
+
 ```sh
 cd desktop
 npm ci
-npm run dev
-# Для запуска именно Electron:
+# Запуск в отдельном окне:
 npm start
+# Разработка в браузере:
+npm run dev
+# Нативный исполняемый файл в desktop/bin:
+npm run build:native
 ```
 
 ### Android
@@ -49,9 +56,12 @@ npm run android:sync
 
 ### Подключение к API
 
-В каждой клиентской папке создайте .env на основе .env.example. На телефоне укажите реальный LAN IP компьютера с сервером, например http://192.168.1.10:8080. Телефон и сервер должны быть в одной сети. HTTP допустим только в локальном демонстрационном окружении; для реального развёртывания используйте HTTPS.
+По умолчанию десктоп подключается к `http://localhost:8080`. Для другого адреса передайте
+`VITE_API_BASE_URL` как переменную окружения перед `npm start` или
+`npm run dev`. Wails перенаправляет запросы `/api/` на внешний сервер Go.
+В мобильной папке создайте .env на основе .env.example. Укажите реальный LAN IP компьютера с сервером, например http://192.168.1.10:8080. Телефон и сервер должны быть в одной сети. HTTP допустим только в локальном демонстрационном окружении; для реального развёртывания используйте HTTPS.
 
-Контракт: [docs/api.md](docs/api.md). Стартовые приложения содержат только каркас, а не реализованный MVP.
+Контракт: [docs/api.md](docs/api.md).
 
 ## Ветки
 

@@ -1,0 +1,33 @@
+services:
+  app:
+    build: .
+    container_name: wms_app
+    environment:
+      DATABASE_URL: postgres://wms:wms@postgres:5432/wms?sslmode=disable
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16
+    container_name: wms_postgres
+    environment:
+      POSTGRES_USER: wms
+      POSTGRES_PASSWORD: wms
+      POSTGRES_DB: wms
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/1_schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/2_seed.sql:ro
+      - wms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wms -d wms"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  wms_pgdata:

@@ -1,0 +1,55 @@
+.tasks-view .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tasks-view .toolbar h2 { margin: 0; }
+.tasks-view .refresh { flex: 0 0 auto; padding: 10px 14px; }
+.tasks-view .task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px;
+  text-align: left;
+  background: white;
+  border: 1px solid #e1e6df;
+  border-radius: 10px;
+}
+.tasks-view .task-card strong { font-size: 16px; }
+.tasks-view .task-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tasks-view .badge { padding: 3px 9px; border-radius: 999px; font-size: 13px; background: #eef1ec; }
+.tasks-view .badge.putaway { background: #d9f0b9; }
+.tasks-view .badge.transfer { background: #cfe4ff; }
+.tasks-view .badge.pick { background: #ffe3bd; }
+.tasks-view .quantity { font-weight: 700; }
+.tasks-view .route { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: #4a5d53; }
+.tasks-view .error { color: #b3261e; font-weight: 600; }
+.tasks-view .empty { color: #4a5d53; }
+
+.tasks-view .back { margin-bottom: 14px; padding: 10px 14px; background: white; border: 1px solid #e1e6df; }
+.tasks-view .card { padding: 16px; background: white; border-radius: 10px; border: 1px solid #e1e6df; }
+.tasks-view .card h2 { margin: 10px 0 14px; }
+.tasks-view dl { margin: 0; display: grid; gap: 10px; }
+.tasks-view dl div { display: flex; justify-content: space-between; gap: 12px; }
+.tasks-view dt { color: #4a5d53; }
+.tasks-view dd { margin: 0; font-weight: 600; text-align: right; }
+.tasks-view .field { display: block; margin-top: 18px; font-weight: 600; }
+.tasks-view .field input,
+.tasks-view .manual input {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 14px;
+  font-size: 18px;
+  border: 1px solid #cdd6cc;
+  border-radius: 8px;
+  background: white;
+}
+.tasks-view .scan { margin-top: 20px; padding: 16px; background: white; border-radius: 10px; border: 1px solid #e1e6df; }
+.tasks-view .scan h3 { margin: 0 0 12px; }
+.tasks-view .scan-button { width: 100%; margin-bottom: 10px; background: #183b30; color: white; }
+.tasks-view .manual { display: flex; gap: 8px; align-items: flex-end; }
+.tasks-view .manual input { flex: 1; margin-top: 0; }
+.tasks-view .manual button { flex: 0 0 auto; padding: 14px; }
+.tasks-view .primary { width: 100%; margin-top: 20px; padding: 16px; font-size: 17px; background: #183b30; color: white; }
+.tasks-view .primary:disabled { background: #9aa8a0; cursor: not-allowed; }
+.tasks-view .success { color: #1c6b3c; font-weight: 600; }
+.tasks-view .hint { color: #6b5a2e; }
