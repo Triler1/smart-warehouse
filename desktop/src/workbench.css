@@ -17,6 +17,14 @@
 }
 
 * { box-sizing: border-box; }
+html, .table-wrap, .task-dialog {
+  scrollbar-width: thin;
+  scrollbar-color: #a2bbc5 transparent;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #a2bbc5; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #7899a6; }
 body { margin: 0; }
 button, input, select { font: inherit; }
 button, select { cursor: pointer; }
@@ -78,7 +86,7 @@ h2 { font-size: 19px; line-height: 1.22; letter-spacing: -.035em; }
 .data-source i { width: 8px; height: 8px; border: 1.5px solid #5f7f89; border-radius: 50%; }
 .server-controls { display: flex; align-items: center; gap: 14px; }
 .sync-time { color: var(--muted); font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.data-source.connected i { border-color: #417383; background: #417383; }
+.data-source.connected i { border-color: #198653; background: #198653; }
 .data-source.disconnected { color: #a14b38; }
 .data-source.disconnected i { border-color: currentColor; background: currentColor; }
 .refresh-button {
@@ -530,7 +538,7 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline-color: v
 .workspace-bar { height: 64px; background: transparent; border-bottom: 0; }
 .workspace-content { padding-top: 10px; padding-bottom: 24px; }
 .page-heading { margin-bottom: 16px; }
-.data-source.connected i { background: #0A4A63; border-color: #0A4A63; }
+.data-source.connected i { background: #198653; border-color: #198653; box-shadow: 0 0 0 3px #19865320; }
 .refresh-button, .heat-toggle, .cell-create { min-height: 44px; border: 2px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font-weight: 600; }
 .btn { min-height: 44px; border-radius: 6px; border-width: 2px; }
 .btn-primary { background: var(--pine); color: #fff; border-color: var(--pine); }
@@ -590,6 +598,8 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline-color: v
 .cell-capacity progress { accent-color: var(--yellow-border); }
 .cell-capacity[class*="heat-"] progress { accent-color: var(--yellow-border); }
 .inventory-table tbody tr:nth-child(even) { background: #f1f8fa; }
+.inventory-table tbody td { padding-block: 7px; }
+.inventory-table .row-button small { margin-top: 3px; }
 .inventory-table tbody tr.selected,.inventory-table tbody tr.selected:hover { background: var(--yellow-light); }
 .inventory-table tr.selected > td:first-child { box-shadow: inset 4px 0 var(--yellow-border); }
 th { background: var(--pine); color: white; }
