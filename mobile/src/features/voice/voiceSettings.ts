@@ -95,10 +95,21 @@ export function russianVoiceOptions(voices: RawVoice[]): VoiceOption[] {
     return true
   })
   unique.sort((a, b) => Number(isOffline(b.v)) - Number(isOffline(a.v)) || a.index - b.index)
+  // Android TTS возвращает название локали (например, «русский Россия»)
+  // для нескольких разных голосов. Уникальное имя движка находится в voiceURI.
+  const nameCounts = new Map<string, number>()
+  const nameKey = (name: string) => name.trim().toLocaleLowerCase('ru')
+  for (const { v } of unique) {
+    const key = nameKey(v.name)
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
+  }
+  const technicalName = /^[a-z]{2}[-_][a-z]{2}(?:[-_]|$)/i
   return unique.map(({ v, index }, i) => {
     const offline = isOffline(v)
-    const human = /^ru[-_]ru[-_]/i.test(v.name) || /^[a-z]{2}[-_][a-z]{2}[-_]x[-_]/i.test(v.name) || !v.name
-    const title = human ? `Голос ${i + 1}` : v.name
+    const name = v.name.trim()
+    const needsNumber = !name || technicalName.test(name) || technicalName.test(v.voiceURI)
+      || (nameCounts.get(nameKey(name)) ?? 0) > 1
+    const title = needsNumber ? `Голос ${i + 1}` : name
     return {
       index,
       voiceURI: v.voiceURI || v.name,

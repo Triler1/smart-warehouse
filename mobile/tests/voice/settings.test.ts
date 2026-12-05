@@ -38,6 +38,29 @@ describe('russianVoiceOptions', () => {
     const web = russianVoiceOptions([{ name: 'Google русский', lang: 'ru-RU', voiceURI: 'Google русский', localService: false }])
     assert.equal(web[0].label, 'Google русский · нужен интернет')
   })
+  test('Android: одинаковые названия локали превращаются в разные номера', () => {
+    const android: RawVoice[] = Array.from({ length: 11 }, (_, index) => ({
+      name: 'русский Россия',
+      lang: 'ru-RU',
+      voiceURI: `ru-ru-x-voice${index + 1}-${index < 6 ? 'local' : 'network'}`,
+      localService: index < 6,
+    }))
+    const options = russianVoiceOptions(android)
+    assert.equal(new Set(options.map((o) => o.label)).size, android.length)
+    assert.equal(options[0].label, 'Голос 1 · без интернета')
+    assert.equal(options[5].label, 'Голос 6 · без интернета')
+    assert.equal(options[6].label, 'Голос 7 · нужен интернет')
+    assert.equal(options[10].label, 'Голос 11 · нужен интернет')
+    assert.deepEqual(options.map((o) => o.voiceURI), android.map((v) => v.voiceURI))
+    assert.equal(resolveVoiceIndex(options[5].voiceURI, android), 5)
+  })
+  test('другой движок: одинаковые названия с разными URI тоже различаются', () => {
+    const options = russianVoiceOptions([
+      { name: 'Русский Россия', lang: 'ru-RU', voiceURI: 'engine-local-1' },
+      { name: 'русский россия', lang: 'ru-RU', voiceURI: 'engine-local-2' },
+    ])
+    assert.deepEqual(options.map((o) => o.label), ['Голос 1 · без интернета', 'Голос 2 · без интернета'])
+  })
 })
 
 describe('resolveVoiceIndex', () => {
