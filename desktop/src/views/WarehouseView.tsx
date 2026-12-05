@@ -44,8 +44,8 @@ export default function WarehouseView({ warehouse, initialCell, initialProduct, 
       <div className="map-heading-controls">
         <span className="page-meta">Зоны: {zones.length} <b>·</b> Ячейки: {cells.length}</span>
         <div className="map-mode" role="group" aria-label="Режим карты">
-          <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>2D <span>План</span></button>
-          <button type="button" aria-pressed={mode === '3d'} onClick={() => setMode('3d')}>3D <span>Модель</span></button>
+          <button type="button" title="Показать плоский план склада" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>2D <span>План</span></button>
+          <button type="button" title="Показать интерактивную 3D-модель" aria-pressed={mode === '3d'} onClick={() => setMode('3d')}>3D <span>Модель</span></button>
         </div>
       </div>
     </div>
@@ -57,7 +57,7 @@ export default function WarehouseView({ warehouse, initialCell, initialProduct, 
             : <div className="plan-key"><span><i className="free"/>Свободна</span><span><i className="used"/>Занята</span>{filteredProduct && <span><i className="found"/>Товар</span>}{mode === '3d' && <span><i className="active"/>Выбрана</span>}</div>}
           <div className="plan-actions">
             {filteredProduct && <button className="filter-token" title="Снять подсветку товара" onClick={() => setFilterProduct(null)}>{filteredProduct.code}<DeskIcon name="close"/></button>}
-            <button type="button" className="heat-toggle" aria-pressed={heatmap} onClick={() => setHeatmap(value => !value)}><i aria-hidden="true"/>Тепловая карта</button>
+            <button type="button" className="heat-toggle" title="Показать заполненность ячеек относительно вместимости" aria-pressed={heatmap} onClick={() => setHeatmap(value => !value)}><i aria-hidden="true"/>Тепловая карта</button>
           </div>
         </div>
         {heatmap && cells.length > 0 && <div className="heat-overview">
@@ -79,6 +79,7 @@ export default function WarehouseView({ warehouse, initialCell, initialProduct, 
               const load = loads.get(cell.id)!
               return <button key={cell.id} className={['cell', heatmap && 'heat-cell heat-' + loadBand(load.percent), occupiedCells.has(cell.id) && 'occupied', matches.has(cell.id) && 'match', selectedCell?.id === cell.id && 'chosen'].filter(Boolean).join(' ')}
                 aria-label={heatmap ? cell.address + ', ' + number(load.quantity) + ' ед., загрузка ' + (load.percent === null ? 'неизвестна' : loadLabel(load.percent)) : undefined}
+                title={cell.address + ' · ' + number(load.quantity) + ' ед. · загрузка ' + loadLabel(load.percent)}
                 aria-pressed={selectedCell?.id === cell.id} onClick={() => setSelectedId(cell.id)}>
                 <strong className="mono">{cell.address}</strong>
                 {heatmap ? <><b className="heat-value">{loadLabel(load.percent)}</b><span>{number(load.quantity)} ед.{load.percent === null && ' · нет вместимости'}</span></>
@@ -107,7 +108,7 @@ export default function WarehouseView({ warehouse, initialCell, initialProduct, 
             <span><strong>{item.product.name}</strong><small className="item-code mono">{item.product.sku && <>{item.product.sku} · </>}{item.product.code}</small></span>
             <b>{number(item.quantity)} {item.product.unit}</b><DeskIcon name="arrow"/>
           </button>)}
-          <button className="btn btn-secondary cell-create" type="button" disabled={!canCreate} onClick={() => { setCreatedTask(null); setDialogCell(selectedCell.id) }}>Создать задание на ячейку</button>
+          <button className="btn btn-secondary cell-create" type="button" title={'Создать задание для ячейки ' + selectedCell.address} disabled={!canCreate} onClick={() => { setCreatedTask(null); setDialogCell(selectedCell.id) }}>Создать задание на ячейку</button>
         </div>
         <div className="surface map-overview">
           <div className="map-overview-heading"><h2>Активные задания</h2><button className="text-button" type="button" onClick={onTasks}>Все</button></div>

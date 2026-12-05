@@ -108,14 +108,14 @@ export default function WarehouseScene({ warehouse, selectedId, matches, heatmap
       <div className="scene-controls" role="group" aria-label="Управление 3D-картой">
         <button type="button" title="Повернуть влево" aria-label="Повернуть влево" onClick={() => rotate(-Math.PI / 8)}>↶</button>
         <button type="button" title="Повернуть вправо" aria-label="Повернуть вправо" onClick={() => rotate(Math.PI / 8)}>↷</button>
-        <button type="button" aria-label="Уменьшить масштаб" disabled={camera.zoom <= .65} onClick={() => zoom(1 / 1.2)}>−</button>
+        <button type="button" title="Уменьшить масштаб" aria-label="Уменьшить масштаб" disabled={camera.zoom <= .65} onClick={() => zoom(1 / 1.2)}>−</button>
         <span className="scene-scale">{Math.round(camera.zoom * 100)}%</span>
-        <button type="button" aria-label="Увеличить масштаб" disabled={camera.zoom >= 2.7} onClick={() => zoom(1.2)}>+</button>
-        <button type="button" className="scene-reset" onClick={() => setCamera(initialCamera)}>Сброс</button>
+        <button type="button" title="Увеличить масштаб" aria-label="Увеличить масштаб" disabled={camera.zoom >= 2.7} onClick={() => zoom(1.2)}>+</button>
+        <button type="button" title="Вернуть начальный ракурс и масштаб" className="scene-reset" onClick={() => setCamera(initialCamera)}>Сброс</button>
       </div>
     </div>
     <div className="scene-navigation">
-      <button type="button" className="scene-route-toggle" aria-pressed={showRoute} onClick={() => setShowRoute(value => !value)}>
+      <button type="button" className="scene-route-toggle" title="Показать или скрыть маршрут к выбранной ячейке" aria-pressed={showRoute} onClick={() => setShowRoute(value => !value)}>
         <span className="scene-route-symbol"/>Маршрут
       </button>
       {showRoute && destination ? <span>Вход <b>→</b> <strong className="mono">{destination.cell.address}</strong> <small>· по свободным проходам</small></span> : <span>Выберите ячейку и включите маршрут.</span>}

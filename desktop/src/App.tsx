@@ -125,7 +125,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={'app-shell' + (page === 'products' && currentReady && !currentError ? ' inventory-layout' : '')}>
       <aside className="sidebar">
         <div className="brand" aria-label="4Stack">
           <img className="brand-sign" src={brandMark} alt=""/>
@@ -155,7 +155,7 @@ export default function App() {
             </span>
             {lastUpdatedAt !== null && <time className="sync-time" dateTime={new Date(lastUpdatedAt).toISOString()}
               title="Время последнего успешного обновления (МСК). Автообновление каждые 3 секунды.">{updatedTime}</time>}
-            <button className="refresh-button" type="button" disabled={refreshing || creating} onClick={() => void refresh(true)}><DeskIcon name="operations"/>Обновить</button>
+            <button className="refresh-button" type="button" title="Получить актуальные остатки и задания с сервера" disabled={refreshing || creating} onClick={() => void refresh(true)}><DeskIcon name="operations"/>Обновить</button>
           </div>
         </header>
         <main ref={main} className="workspace-content" tabIndex={-1}>

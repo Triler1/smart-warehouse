@@ -37,7 +37,7 @@ export default function ActivityView({ warehouse, activity, journal, canCreate, 
   return <>
     <div className="page-heading">
       <h1>{journal ? 'Журнал операций' : 'Задания кладовщику'}</h1>
-      {!journal && <button className="btn btn-primary" disabled={!canCreate} onClick={() => { setCreatedTask(null); setShowDialog(true) }}>
+      {!journal && <button className="btn btn-primary" title="Создать складское задание: размещение, перемещение или отбор" disabled={!canCreate} onClick={() => { setCreatedTask(null); setShowDialog(true) }}>
         <DeskIcon name="plus"/>Создать задание
       </button>}
     </div>
@@ -59,14 +59,14 @@ export default function ActivityView({ warehouse, activity, journal, canCreate, 
               <td>{journal ? <><strong className="time mono">{time.format(new Date(task.created_at))}</strong><small className="subline">{day.format(new Date(task.created_at))}</small></> : <span className="item-code mono">№ {String(task.id).padStart(3, '0')}</span>}</td>
               <td><div className="operation-cell"><span className={'op-icon op-' + task.type}><DeskIcon name={task.type}/></span>
                 <span><strong>{operationNames[task.type]}</strong>
-                  {product ? <button className="inline-link" onClick={() => onProduct(task.product_id)}>{product.name}</button> : <small className="subline">Товар № {task.product_id}</small>}
+                  {product ? <button className="inline-link" title={'Открыть карточку: ' + product.name} onClick={() => onProduct(task.product_id)}>{product.name}</button> : <small className="subline">Товар № {task.product_id}</small>}
                 </span></div></td>
               <td><div className="route">
                 {[task.from_cell_id, task.to_cell_id].map((id, index) => {
                   const cell = id !== null ? warehouse.getCell(id) : undefined
                   return <Fragment key={index}>
                     {index === 1 && task.from_cell_id !== null && id !== null && <DeskIcon name="arrow"/>}
-                    {cell ? <button className="address" aria-label={'Открыть ячейку ' + cell.address} onClick={() => onMap(cell.id)}>{cell.address}</button> : id !== null && <small className="mono muted">№ {id}</small>}
+                    {cell ? <button className="address" title={'Открыть ячейку ' + cell.address + ' на карте'} aria-label={'Открыть ячейку ' + cell.address} onClick={() => onMap(cell.id)}>{cell.address}</button> : id !== null && <small className="mono muted">№ {id}</small>}
                   </Fragment>
                 })}
               </div></td>

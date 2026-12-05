@@ -521,7 +521,7 @@ h1 { font-size: clamp(26px, 2.7vw, 32px); line-height: 1.2; }
 .mono,.address,.time { font-weight: 600; font-variant-numeric: tabular-nums; }
 button:focus-visible,select:focus-visible,input:focus-visible { outline-color: var(--yellow-border); }
 .app-shell { grid-template-columns: 210px minmax(0,1fr); }
-.sidebar { background: linear-gradient(180deg,#07506C 0%,#0E8FAE 52%,#8AD6E0 100%); color: #fff; padding: 19px 12px 18px; }
+.sidebar { background: linear-gradient(180deg,#09516A 0%,#157D96 52%,#75C0CE 100%); color: #fff; padding: 19px 12px 18px; }
 .brand { gap: 10px; padding: 0 6px; }
 .brand-sign { width: 34px; height: 34px; }
 .brand span { font-size: 25px; line-height: 1.1; letter-spacing: -.5px; }
@@ -652,3 +652,84 @@ th { background: var(--pine); color: white; }
 @media (max-width:1090px) and (min-width:641px) { .app-shell { grid-template-columns: 68px minmax(0,1fr); } .sidebar { padding-inline: 8px; } .sidebar nav button { padding: 0; } .operator { padding: 8px; } .brand { padding: 0; } }
 @media (max-width:840px) { .map-layout { grid-template-columns: minmax(0,1fr); min-height: auto; } .map-inspector { display: flex; } .cell-grid,.cell-grid.dense { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 @media (max-width:470px) { .cell-grid,.cell-grid.dense { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+
+/* Inventory controls and status signals. */
+.register .section-title { flex-wrap: wrap; row-gap: 7px; }
+.stock-legend { display: flex; align-items: center; gap: 12px; margin-left: auto; color: var(--muted); font-size: 10px; white-space: nowrap; }
+.stock-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.stock-dot { flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.stock-dot.low { background: #b87c15; }
+.stock-dot.empty { background: #b4493c; }
+.stock-amount { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; white-space: nowrap; }
+.stock-amount.low, .detail-total .detail-stock.low { color: #96620b; }
+.stock-amount.empty, .detail-total .detail-stock.empty { color: #a43e33; }
+.stock-amount.low .quantity-unit, .stock-amount.empty .quantity-unit { color: inherit; }
+.inventory-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, .35fr); gap: 8px; padding-block: 11px; }
+.inventory-filter-options { grid-column: 1 / -1; display: flex; align-items: stretch; gap: 8px; }
+.inventory-filter-options .select-field { flex: 1; min-width: 0; min-height: 36px; max-width: none; }
+.inventory-filters > .select-field { width: 100%; max-width: none; }
+.clear-filters { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; padding: 0 9px; min-height: 36px; border: 1px solid var(--line); border-radius: 5px; color: var(--pine); background: #fff; font-size: 12px; font-weight: 600; }
+.clear-filters:hover { background: #e3f3f7; }
+.clear-filters .icon { width: 13px; height: 13px; }
+.select-field, .task-field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 29px;
+  color: var(--ink);
+  border-radius: 6px;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%230A4A63' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 15px 15px;
+}
+.select-field:hover, .task-field select:hover { border-color: var(--accent); }
+.select-field:focus, .task-field select:focus { border-color: var(--yellow-border); outline: 2px solid #ffc24745; outline-offset: 1px; }
+.select-field option, .task-field select option { color: var(--ink); background: #fff; }
+.inventory-table th { padding-block: 4px; }
+.sort-button { display: inline-flex; align-items: center; gap: 5px; min-height: 27px; border: 0; padding: 2px 0; background: transparent; color: inherit; font: inherit; white-space: nowrap; }
+.sort-button .icon { width: 14px; height: 14px; opacity: .6; }
+.sort-button:hover .icon, .sort-button.sorted .icon { opacity: 1; color: var(--yellow); }
+.sort-button.sorted { color: #ffe9b0; }
+.sort-button:focus-visible { outline-color: var(--yellow); outline-offset: 2px; }
+.inventory-table .empty-message { padding-block: 30px; }
+
+/* One scroll container for the inventory on normal desktop windows. */
+.inventory-split .register .table-wrap { max-height: none; }
+@media (min-width: 841px) and (min-height: 620px) {
+  .inventory-layout { height: 100dvh; min-height: 0; }
+  .inventory-layout .workspace { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .inventory-layout .workspace-bar { flex: none; }
+  .inventory-layout .workspace-content { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; padding-bottom: 16px; overflow: hidden; }
+  .inventory-layout .workspace-content > :not(.inventory-split) { flex: none; }
+  .inventory-layout .inventory-split { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0,1fr); }
+  .inventory-layout .register { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .inventory-layout .register > :not(.table-wrap) { flex: none; }
+  .inventory-layout .register .table-wrap { flex: 1; min-height: 0; overflow: auto; }
+  .inventory-layout .inspector { position: static; align-self: start; max-height: 100%; overflow: auto; }
+}
+@media (max-width: 840px) {
+  .inventory-split .inspector { grid-row: 1; }
+  .inventory-split .register .table-wrap { overflow-x: auto; overflow-y: visible; }
+}
+@media (max-width: 470px) {
+  .inventory-filter-options { flex-wrap: wrap; }
+  .clear-filters { width: 100%; }
+  .stock-legend { width: 100%; margin-left: 0; }
+  .sort-button { gap: 2px; }
+  .sort-button .icon { width: 12px; height: 12px; }
+}
+
+/* Calm feedback on pointer interactions; honor reduced-motion settings. */
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar nav button, .btn, .refresh-button, .clear-filters, .cell, .address, .location-link,
+  .select-field, .task-field select, .search-field, .map-mode button, .heat-toggle,
+  .tab-strip button, .operation-choices button, .placement-option, .sort-button, .scene-controls button, .scene-route-toggle {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 110ms ease;
+  }
+  .btn:not(:disabled):active, .refresh-button:not(:disabled):active, .clear-filters:active,
+  .sidebar nav button:active, .map-mode button:active, .heat-toggle:active { transform: translateY(1px); }
+  .inventory-table tr { transition: background-color 130ms ease; }
+  .workspace-content > .page-heading { animation: page-enter 170ms ease-out both; }
+  @keyframes page-enter { from { opacity: .65; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+}
