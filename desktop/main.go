@@ -2,15 +2,12 @@ package main
 
 import (
 	"embed"
-	"encoding/json"
 	"io/fs"
 	"log"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -31,20 +28,11 @@ func main() {
 	if err != nil || target.Host == "" || (target.Scheme != "http" && target.Scheme != "https") {
 		log.Fatal("VITE_API_BASE_URL must be an HTTP(S) URL")
 	}
-	proxy := httputil.NewSingleHostReverseProxy(target)
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.ResponseHeaderTimeout = 8 * time.Second
-	proxy.Transport = transport
-	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadGateway)
-		_ = json.NewEncoder(w).Encode(map[string]string{"error": "Нет соединения с сервером"})
-	}
+	proxy := newAPIProxy(target)
 	static := application.AssetFileServerFS(assets)
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			// The backend remains a separate shared service for both applications.
-			r.Host = target.Host
 			proxy.ServeHTTP(w, r)
 			return
 		}
