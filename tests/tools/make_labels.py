@@ -13,7 +13,7 @@
   python tests/tools/make_labels.py --csv data/products.csv --no-cells
   python tests/tools/make_labels.py --mock -o labels-sample.pdf
 
-Код на этикетке — ровно поле code товара, поэтому сканер (@capacitor/barcode-scanner)
+Код на этикетке — ровно поле barcode/code товара, поэтому сканер
 вернёт строку, которую принимает GET /api/products/by-code/{code}.
 Code 128 кодирует любую строку; QR продублирован на случай, если сканер настроен только на QR.
 Для ячеек в QR записан адрес (например, А-1-1) — для подтверждения адреса сканом ячейки.
@@ -99,7 +99,7 @@ def load_csv(path: str) -> list[dict]:
     out = []
     for r in rows:
         low = {k.strip().lower(): (v or "").strip() for k, v in r.items() if k}
-        name = low.get("name") or low.get("наименование") or low.get("товар")
+        name = low.get("product_name") or low.get("name") or low.get("наименование") or low.get("товар")
         code = low.get("code") or low.get("код") or low.get("barcode") or low.get("штрихкод")
         if name and code:
             out.append({"name": name, "code": code})
@@ -144,7 +144,7 @@ def product_pages(c: canvas.Canvas, products: list[dict], font: str) -> None:
         name, fs = fit_text(c, str(p["name"]), font, 9, lw - 2 * pad)
         c.setFont(font, fs)
         c.drawString(x + pad, y + lh - pad - fs, name)
-        code = str(p["code"])
+        code = str(p.get("barcode") or p["code"])
         # Code 128
         bc = code128.Code128(code, barHeight=14 * mm, barWidth=0.33 * mm, humanReadable=False, quiet=False)
         bw = min(bc.width, lw - 2 * pad - 20 * mm)
@@ -175,7 +175,7 @@ def cell_pages(c: canvas.Canvas, cells: list[dict], font: str) -> None:
         c.setDash(2, 2)
         c.rect(x, y, lw, lh)
         c.setDash()
-        addr = str(cell["address"])
+        addr = str(cell.get("address") or cell["id"])
         c.setFont(font, 20)
         c.drawCentredString(x + lw / 2, y + lh - 11 * mm, addr)
         draw_qr(c, addr, x + (lw - 28 * mm) / 2, y + 3 * mm, 28 * mm)

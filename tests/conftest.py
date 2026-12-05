@@ -4,6 +4,7 @@
 Переменные окружения:
   SW_API_URL       базовый адрес API (по умолчанию http://localhost:8080)
   SW_USE_MOCK=1    поднять встроенный mock-сервер (tests/mock_server.py) вместо backend
+  SW_DATASET_DIR   CSV набора организаторов для mock со строковыми ID
   SW_PRODUCT_CODE  код товара для сценария (по умолчанию — первый товар из /api/products)
   SW_CELL_A        адрес первой ячейки сценария (по умолчанию А-1-1)
   SW_CELL_B        адрес второй ячейки сценария (по умолчанию А-1-2)
@@ -20,7 +21,7 @@ import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Union
 
 import pytest
 import requests
@@ -28,6 +29,7 @@ import requests
 sys.path.insert(0, str(Path(__file__).parent))
 
 TIMEOUT = 10
+EntityId = Union[int, str]
 
 CYR_TO_LAT = str.maketrans({"А": "A", "Б": "B", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H",
                             "О": "O", "Р": "P", "С": "C", "Т": "T", "Х": "X"})
@@ -51,7 +53,19 @@ def unwrap(body: Any) -> list:
         for k in ("items", "data", "tasks", "operations", "stocks", "products", "cells"):
             if isinstance(body.get(k), list):
                 return body[k]
-    return []
+    if body is None:
+        return []
+    pytest.fail(f"API вернул неверный формат списка: {body!r}")
+
+
+def unknown_id(items: list[dict]) -> EntityId:
+    values = {item["id"] for item in items}
+    if all(isinstance(value, int) and not isinstance(value, bool) for value in values):
+        return max(values, default=0) + 1000
+    candidate = "__missing__"
+    while candidate in values:
+        candidate += "_"
+    return candidate
 
 
 class Api:
@@ -70,12 +84,13 @@ class Api:
     def products(self) -> list[dict]:
         r = self.get("/api/products")
         assert r.status_code == 200, r.text
-        return unwrap(r.json())
+        return [{**p, "code": p.get("barcode") or p.get("code")} for p in unwrap(r.json())]
 
     def cells(self) -> list[dict]:
         r = self.get("/api/cells")
         assert r.status_code == 200, r.text
-        return unwrap(r.json())
+        return [{**c, "address": c.get("address") or (c["id"] if isinstance(c["id"], str) else None)}
+                for c in unwrap(r.json())]
 
     def tasks(self) -> list[dict]:
         r = self.get("/api/tasks")
@@ -87,18 +102,18 @@ class Api:
         assert r.status_code == 200, r.text
         return unwrap(r.json())
 
-    def stock(self, product_id: int, cell_id: int) -> int:
+    def stock(self, product_id: EntityId, cell_id: EntityId) -> int:
         r = self.get("/api/stocks")
         assert r.status_code == 200, r.text
         return sum(int(s.get("quantity", 0)) for s in unwrap(r.json())
-                   if int(s["product_id"]) == int(product_id) and int(s["cell_id"]) == int(cell_id))
+                   if s["product_id"] == product_id and s["cell_id"] == cell_id)
 
-    def all_stocks(self) -> dict[tuple[int, int], int]:
+    def all_stocks(self) -> dict[tuple[EntityId, EntityId], int]:
         r = self.get("/api/stocks")
         assert r.status_code == 200, r.text
-        out: dict[tuple[int, int], int] = {}
+        out: dict[tuple[EntityId, EntityId], int] = {}
         for s in unwrap(r.json()):
-            key = (int(s["product_id"]), int(s["cell_id"]))
+            key = (s["product_id"], s["cell_id"])
             out[key] = out.get(key, 0) + int(s.get("quantity", 0))
         return {k: v for k, v in out.items() if v}
 
@@ -106,8 +121,8 @@ class Api:
         return next(t for t in self.tasks() if int(t["id"]) == int(task_id))
 
     # --- запись ---
-    def create_task(self, type_: str, product_id: int, qty: Any,
-                    from_cell: int | None = None, to_cell: int | None = None) -> requests.Response:
+    def create_task(self, type_: str, product_id: EntityId, qty: Any,
+                    from_cell: EntityId | None = None, to_cell: EntityId | None = None) -> requests.Response:
         return self.post("/api/tasks", {
             "type": type_, "product_id": product_id, "from_cell_id": from_cell,
             "to_cell_id": to_cell, "planned_quantity": qty,
@@ -148,7 +163,7 @@ class World:
 def _start_mock() -> str:
     from mock_server import make_server
 
-    srv = make_server("127.0.0.1", 0)
+    srv = make_server("127.0.0.1", 0, os.getenv("SW_DATASET_DIR"))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{srv.server_address[1]}"
 
@@ -170,7 +185,7 @@ def api() -> Api:
 def _find_cell(cells: list[dict], address: str) -> dict:
     want = canon(address)
     for c in cells:
-        if canon(c["address"]) == want:
+        if c["address"] and canon(c["address"]) == want:
             return c
     pytest.fail(f"Ячейка {address} не найдена в /api/cells")
 
@@ -182,7 +197,8 @@ def world(api: Api) -> World:
     assert len(products) >= 2, "нужно минимум 2 товара"
     assert len(cells) >= 3, "нужно минимум 3 ячейки"
     code = os.getenv("SW_PRODUCT_CODE")
-    product = next((p for p in products if p["code"] == code), None) if code else products[0]
+    product = (next((p for p in products if p["code"] == code), None) if code
+               else next((p for p in products if p.get("sku") == "SKU-0001"), products[0]))
     assert product, f"товар с кодом {code} не найден"
     other = next(p for p in products if p["id"] != product["id"])
     cell_a = _find_cell(cells, os.getenv("SW_CELL_A", "А-1-1"))

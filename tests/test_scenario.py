@@ -14,19 +14,19 @@ from __future__ import annotations
 
 import pytest
 
-from conftest import World, unknown_code
+from conftest import World, unknown_code, unwrap
 
 
 @pytest.fixture(scope="module")
 def scenario(world: World) -> dict:
     api, p, a, b = world.api, world.product, world.cell_a, world.cell_b
     base_a, base_b = api.stock(p["id"], a["id"]), api.stock(p["id"], b["id"])
-    ops_before = len(api.operations())
+    existing_operations = {op["id"] for op in api.operations()}
 
     def pair() -> tuple[int, int]:
         return api.stock(p["id"], a["id"]) - base_a, api.stock(p["id"], b["id"]) - base_b
 
-    res: dict = {"base": (base_a, base_b), "ops_before": ops_before}
+    res: dict = {"base": (base_a, base_b)}
 
     # 1. Размещение 10 шт. в А-1-1: создание задания остатки не меняет
     t1 = api.new_task("putaway", p["id"], 10, None, a["id"])
@@ -67,7 +67,7 @@ def scenario(world: World) -> dict:
     res["after_repeat"] = pair()
 
     res["task_ids"] = (t1, t2, t3)
-    res["ops"] = api.operations()[ops_before:]
+    res["ops"] = [op for op in api.operations() if op["id"] not in existing_operations]
     return res
 
 
@@ -123,6 +123,7 @@ def test_repeat_confirmation_conflict(scenario):
 
 def test_journal_has_exactly_three_operations(scenario, world: World):
     ops = scenario["ops"]
+    assert len(ops) == 3, f"Ожидалось 3 новые операции, получено {len(ops)}"
     t1, t2, t3 = scenario["task_ids"]
     by_task = {}
     for op in ops:
@@ -152,8 +153,7 @@ def test_cell_stocks_endpoint_matches(scenario, world: World):
     for cell, expected in ((world.cell_a, 6 + base_a), (world.cell_b, 1 + base_b)):
         r = api.get(f"/api/cells/{cell['id']}/stocks")
         assert r.status_code == 200, r.text
-        rows = r.json()
-        rows = rows if isinstance(rows, list) else rows.get("items", rows.get("stocks", []))
+        rows = unwrap(r.json())
         qty = sum(int(x["quantity"]) for x in rows
-                  if int(x.get("product_id", x.get("product", {}).get("id", -1))) == p["id"])
+                  if x.get("product_id", x.get("product", {}).get("id")) == p["id"])
         assert qty == expected, f"{cell['address']}: {qty} != {expected}"

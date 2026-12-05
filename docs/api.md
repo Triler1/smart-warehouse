@@ -1,16 +1,18 @@
 # REST API — предложение для согласования командой
 
-Базовый URL: http://localhost:8080 для компьютера; LAN-адрес сервера для телефона. Все тела запросов и ответы — JSON. ID — целые числа; code и address — строки. Количество — целое число; отсутствующая ссылка — null.
+Базовый URL: http://localhost:8080 для компьютера; LAN-адрес сервера для телефона. Все тела запросов и ответы — JSON. Идентификаторы товаров и ячеек — строки из набора организаторов, например `P0001` и `A-1-1`. Идентификаторы заданий и операций — целые числа. Количество — целое число; отсутствующая ссылка — null.
+
+Поля сверены с `backend/models.go` и `backend/schema.sql` в ветке feature/backend. Старый mock с числовыми ID и полями code/address сохраняется для тестов. Mock с аргументом `--dataset` воспроизводит формат Go.
 
 ## Справочники и остатки
 
 | Метод | Путь | Ответ |
 |---|---|---|
-| GET | /api/products | [{id, name, code}] |
-| GET | /api/cells | [{id, address, zone, x, y}] |
+| GET | /api/products | [{id, sku, name, barcode, category, unit}] |
+| GET | /api/cells | [{id, zone, aisle, rack, level, location_type, capacity}]; id — адрес ячейки |
 | GET | /api/stocks | [{product_id, cell_id, quantity}] |
-| GET | /api/cells/{id}/stocks | [{product_id, name, quantity}] |
-| GET | /api/products/by-code/{code} | {id, name, code}, либо 404 |
+| GET | /api/cells/{id}/stocks | [{product_id, sku, name, barcode, quantity}] |
+| GET | /api/products/by-code/{code} | Полный объект товара по значению barcode, либо 404 |
 | GET | /api/tasks | Массив заданий |
 | GET | /api/operations | Массив операций |
 
@@ -19,7 +21,7 @@
 POST /api/tasks
 
 ```json
-{"type":"transfer","product_id":1,"from_cell_id":1,"to_cell_id":2,"planned_quantity":4}
+{"type":"transfer","product_id":"P0001","from_cell_id":"A-1-1","to_cell_id":"A-1-2","planned_quantity":4}
 ```
 
 Типы: putaway (from_cell_id=null), transfer, pick (to_cell_id=null). Статусы: pending, completed. Ответ: 201 и объект задания, содержащий все поля запроса, id, status, created_at. Создание не меняет фактические остатки.
@@ -29,10 +31,10 @@ POST /api/tasks
 POST /api/tasks/{id}/complete
 
 ```json
-{"actual_quantity":3,"scanned_code":"4600000000012"}
+{"actual_quantity":3,"scanned_code":"2000000000013"}
 ```
 
-scanned_code обязателен для pick. При остальных операциях допустим null. Сервер проверяет код, адреса, положительное количество, доступный остаток и состояние задания. Подтверждение и журнал записываются одной транзакцией. Ответ: 200 и обновлённое задание; operation содержит task_id, type, product_id, from_cell_id, to_cell_id, actual_quantity и created_at (ISO 8601).
+scanned_code обязателен для pick. Его значение должно совпасть с barcode товара задания, полученным из API. При остальных операциях допустим null. Сервер проверяет код, адреса, положительное количество, доступный остаток и состояние задания. Подтверждение и журнал записываются одной транзакцией. Ответ: 200 и объект {task, operation}; operation содержит task_id, type, product_id, from_cell_id, to_cell_id, actual_quantity и created_at (ISO 8601).
 
 Ошибки: 400 (некорректный ввод), 404 (объект не найден), 409 (недостаточно товара или задание выполнено), 422 (код не соответствует товару). Тело: {"error":"Описание ошибки"}. При любой ошибке остатки не меняются. Серверу настроить CORS для согласованных локальных origins клиентов, не открывать сервис в публичный интернет.
 

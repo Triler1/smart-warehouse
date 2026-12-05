@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from conftest import World, unknown_code
+from conftest import World, unknown_code, unknown_id
 
 BAD = (400, 404, 409, 422)
 
@@ -27,6 +27,7 @@ def guard(world: World):
 def test_products_have_fields(world: World):
     for p in world.api.products():
         assert {"id", "name", "code"} <= p.keys()
+        assert isinstance(p["code"], str) and p["code"], "у товара отсутствует code/barcode"
     codes = [p["code"] for p in world.api.products()]
     assert len(codes) == len(set(codes)), "коды товаров не уникальны"
 
@@ -35,6 +36,7 @@ def test_cells_have_fields_and_unique_addresses(world: World):
     cells = world.api.cells()
     for c in cells:
         assert {"id", "address", "zone"} <= c.keys()
+        assert isinstance(c["address"], str) and c["address"], "у ячейки отсутствует адрес"
     assert len({c["address"] for c in cells}) == len(cells)
 
 
@@ -42,7 +44,7 @@ def test_product_by_code(world: World):
     p = world.product
     r = world.api.get(f"/api/products/by-code/{p['code']}")
     assert r.status_code == 200, r.text
-    assert int(r.json()["id"]) == p["id"]
+    assert r.json()["id"] == p["id"]
 
 
 def test_product_by_unknown_code_404(world: World):
@@ -52,8 +54,7 @@ def test_product_by_unknown_code_404(world: World):
 
 
 def test_unknown_cell_stocks_404(world: World):
-    max_id = max(int(c["id"]) for c in world.api.cells())
-    r = world.api.get(f"/api/cells/{max_id + 1000}/stocks")
+    r = world.api.get(f"/api/cells/{unknown_id(world.api.cells())}/stocks")
     assert r.status_code == 404
 
 
@@ -72,14 +73,12 @@ def test_create_task_bad_type(world: World, guard):
 
 
 def test_create_task_unknown_product(world: World, guard):
-    max_id = max(int(p["id"]) for p in world.api.products())
-    r = world.api.create_task("putaway", max_id + 1000, 1, None, world.spare_cell["id"])
+    r = world.api.create_task("putaway", unknown_id(world.api.products()), 1, None, world.spare_cell["id"])
     assert r.status_code in BAD
 
 
 def test_create_task_unknown_cell(world: World, guard):
-    max_id = max(int(c["id"]) for c in world.api.cells())
-    r = world.api.create_task("putaway", world.product["id"], 1, None, max_id + 1000)
+    r = world.api.create_task("putaway", world.product["id"], 1, None, unknown_id(world.api.cells()))
     assert r.status_code in BAD
 
 

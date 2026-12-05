@@ -17,6 +17,7 @@ export interface ProductLike {
   id: number | string
   name: string
   code?: string
+  sku?: string
 }
 
 const norm = (s: string) =>
@@ -76,7 +77,13 @@ function wordMatch(a: string, b: string): number {
  * Учитывает и код товара, если его продиктовали цифрами.
  */
 export function matchProducts<T extends ProductLike>(query: string, products: T[], limit = 3): T[] {
-  const q = norm(query).split(' ').filter((w) => w.length >= 2)
+  const normalized = norm(query)
+  const exact = products.filter(p => normalized && (
+    (p.sku && norm(p.sku) === normalized) || (p.code && norm(p.code) === normalized)
+    || (typeof p.id === 'string' && norm(p.id) === normalized)
+  ))
+  if (exact.length) return exact.slice(0, limit)
+  const q = normalized.split(' ').filter((w) => w.length >= 2)
   if (!q.length) return []
   const digits = query.replace(/\D/g, '')
   const scored = products

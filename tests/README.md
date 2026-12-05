@@ -22,6 +22,18 @@ pip install -r tests/requirements.txt
 SW_USE_MOCK=1 python -m pytest tests          # Windows PowerShell: $env:SW_USE_MOCK=1; python -m pytest tests
 ```
 
+**На исходном наборе организаторов (100 товаров и 40 ячеек):**
+
+Распакуйте архив и укажите папку с файлами `products.csv`, `locations.csv` и `inventory_initial.csv`.
+
+```bash
+SW_USE_MOCK=1 SW_DATASET_DIR="/путь/к/data" python -m pytest tests
+```
+
+В этом режиме mock использует строковые идентификаторы из Go-моделей
+(`P0001`, `A-1-1`), поля `barcode`, `sku`, `aisle`, `rack`, `level`.
+Состояние склада и штрихкоды читаются из оригинальных CSV.
+
 **На реальном backend — только на отдельной тестовой базе** (тесты меняют остатки, демо-данные трогать нельзя):
 
 ```bash
@@ -43,7 +55,8 @@ python -m pytest tests -v --junitxml=tests/reports/junit.xml | tee tests/reports
 |---|---|---|
 | `SW_API_URL` | `http://localhost:8080` | Базовый адрес API |
 | `SW_USE_MOCK` | — | `1` — поднять встроенный mock |
-| `SW_PRODUCT_CODE` | первый товар | Товар для сценария |
+| `SW_DATASET_DIR` | — | Папка CSV организаторов для mock |
+| `SW_PRODUCT_CODE` | SKU-0001, иначе первый товар | Товар для сценария |
 | `SW_CELL_A` / `SW_CELL_B` | `А-1-1` / `А-1-2` | Ячейки сценария (кириллица/латиница не важна) |
 | `SW_SPARE_CELL` | последняя ячейка | Ячейка для негативных тестов |
 
@@ -64,6 +77,15 @@ curl -X POST http://localhost:8080/api/_reset   # вернуть начальн�
 
 Склад mock: зоны А и Б, 24 ячейки (`А-1-1` … `Б-3-4`), 12 товаров с кодами `4600000000001…`.
 
+Для демонстрации с данными организаторов:
+
+```bash
+python tests/mock_server.py --dataset "/путь/к/data" --port 8080
+```
+
+Desktop и mobile должны подключаться к этому же серверу. На телефоне укажите
+LAN-IP компьютера в `mobile/.env` (`VITE_API_BASE_URL=http://<IP>:8080`).
+
 ## Этикетки для сканирования
 
 ```bash
@@ -73,6 +95,6 @@ python tests/tools/make_labels.py --csv data/products.csv --no-cells            
 python tests/tools/make_labels.py --mock -o labels-sample.pdf                      # пробная печать
 ```
 
-На этикетке товара — Code 128 и QR со значением поля `code` (ровно то, что ждёт `GET /api/products/by-code/{code}`),
+На этикетке товара — Code 128 и QR со значением поля `barcode` или `code` (ровно то, что ждёт `GET /api/products/by-code/{code}`),
 на этикетке ячейки — крупный адрес и QR с адресом. Печатать в масштабе 100%, без «подогнать под страницу».
 Для демо распечатать этикетку товара сценария и этикетку **другого** товара (для проверки ошибки).

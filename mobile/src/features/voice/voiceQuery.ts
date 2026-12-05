@@ -42,13 +42,25 @@ export const HINT_PHRASE = 'Остатки в ячейке А-1-1'
 export const EXTRA_HINTS = ['Где лежит скотч', 'Мои задания']
 
 /** 1 штука, 2 штуки, 5 штук. */
-export function pluralPieces(n: number): string {
+function pluralForm(n: number, forms: [string, string, string]): string {
   const a = Math.abs(n) % 100
   const b = a % 10
-  if (a > 10 && a < 20) return 'штук'
-  if (b === 1) return 'штука'
-  if (b >= 2 && b <= 4) return 'штуки'
-  return 'штук'
+  if (a > 10 && a < 20) return forms[2]
+  if (b === 1) return forms[0]
+  if (b >= 2 && b <= 4) return forms[1]
+  return forms[2]
+}
+
+export function pluralPieces(n: number): string {
+  return pluralForm(n, ['штука', 'штуки', 'штук'])
+}
+
+function spokenQuantity(n: number, unit?: string): string {
+  const normalized = unit?.toLowerCase().trim().replace(/\.$/, '')
+  const noun = normalized === 'упак' ? pluralForm(n, ['упаковка', 'упаковки', 'упаковок'])
+    : normalized === 'бут' ? pluralForm(n, ['бутылка', 'бутылки', 'бутылок'])
+    : !normalized || normalized === 'шт' ? pluralPieces(n) : unit
+  return n + ' ' + noun
 }
 
 /** "А-1-1" → "А 1 1": так TTS не читает дефис как «минус». */
@@ -56,9 +68,9 @@ export function spokenAddress(address: string): string {
   return address.replace(/[\-–—_.]+/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
-export function buildAnswer(address: string, lines: { name: string; quantity: number }[]): string {
+export function buildAnswer(address: string, lines: { name: string; quantity: number; unit?: string }[]): string {
   if (!lines.length) return `Ячейка ${spokenAddress(address)} пуста.`
-  const items = lines.map((l) => `${l.name} — ${l.quantity} ${pluralPieces(l.quantity)}`)
+  const items = lines.map((l) => `${l.name} — ${spokenQuantity(l.quantity, l.unit)}`)
   return `В ячейке ${spokenAddress(address)}: ${items.join('; ')}.`
 }
 
@@ -141,12 +153,12 @@ async function productQuery(phrases: string[]): Promise<VoiceResult> {
         answer: query ? `Товар «${query}» не найден в справочнике.` : 'Не понял, какой товар найти.',
       }
     }
-    const cellById = new Map(cells.map((c) => [Number(c.id), c]))
+    const cellById = new Map(cells.map((c) => [c.id, c]))
     const lines: VoiceLine[] = []
     const parts: string[] = []
     for (const p of found) {
       const rows = stocks
-        .filter((s) => s.product_id === Number(p.id) && s.quantity > 0)
+        .filter((s) => s.product_id === p.id && s.quantity > 0)
         .map((s) => ({ addr: cellById.get(s.cell_id)?.address ?? `#${s.cell_id}`, qty: s.quantity }))
         .sort((a, b) => a.addr.localeCompare(b.addr, 'ru', { numeric: true }))
       if (!rows.length) {
@@ -158,10 +170,10 @@ async function productQuery(phrases: string[]): Promise<VoiceResult> {
         lines.push({ key: `${p.id}-${row.addr}`, title: row.addr, subtitle: p.name, quantity: row.qty })
       }
       const total = rows.reduce((s, x) => s + x.qty, 0)
-      const where = rows.map((x) => `${spokenAddress(x.addr)} — ${x.qty} ${pluralPieces(x.qty)}`).join('; ')
+      const where = rows.map((x) => `${spokenAddress(x.addr)} — ${spokenQuantity(x.qty, p.unit)}`).join('; ')
       parts.push(
         rows.length > 1
-          ? `${p.name}: в ячейках ${where}. Всего ${total} ${pluralPieces(total)}.`
+          ? `${p.name}: в ячейках ${where}. Всего ${spokenQuantity(total, p.unit)}.`
           : `${p.name}: ячейка ${where}.`,
       )
     }
@@ -188,22 +200,23 @@ async function tasksQuery(phrases: string[]): Promise<VoiceResult> {
     if (!pending.length) {
       return { ...r, status: 'empty', subject: 'Мои задания', answer: 'Невыполненных заданий нет.' }
     }
-    const pName = new Map(products.map((p) => [Number(p.id), p.name]))
-    const addr = new Map(cells.map((c) => [Number(c.id), c.address]))
+    const productById = new Map(products.map((p) => [p.id, p]))
+    const addr = new Map(cells.map((c) => [c.id, c.address]))
     const route = (t: (typeof pending)[number]) => {
-      const from = t.from_cell_id != null ? addr.get(Number(t.from_cell_id)) : null
-      const to = t.to_cell_id != null ? addr.get(Number(t.to_cell_id)) : null
+      const from = t.from_cell_id != null ? addr.get(t.from_cell_id) : null
+      const to = t.to_cell_id != null ? addr.get(t.to_cell_id) : null
       return [from && `из ${from}`, to && `в ${to}`].filter(Boolean).join(' ')
     }
     const lines: VoiceLine[] = pending.map((t) => ({
       key: String(t.id),
       title: `№${t.id} · ${TASK_TYPE_RU[t.type] ?? t.type}`,
-      subtitle: `${pName.get(Number(t.product_id)) ?? `Товар #${t.product_id}`} ${route(t)}`.trim(),
+      subtitle: `${productById.get(t.product_id)?.name ?? `Товар #${t.product_id}`} ${route(t)}`.trim(),
       quantity: Number(t.planned_quantity),
     }))
     const spoken = pending.slice(0, 3).map((t) => {
       const q = Number(t.planned_quantity)
-      return `${TASK_TYPE_RU[t.type] ?? t.type}, ${pName.get(Number(t.product_id)) ?? 'товар'}, ${q} ${pluralPieces(q)} ${spokenAddress(route(t))}`.trim()
+      const product = productById.get(t.product_id)
+      return `${TASK_TYPE_RU[t.type] ?? t.type}, ${product?.name ?? 'товар'}, ${spokenQuantity(q, product?.unit)} ${spokenAddress(route(t))}`.trim()
     })
     const more = pending.length > 3 ? ` И ещё ${pending.length - 3}.` : ''
     return {
