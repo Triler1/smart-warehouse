@@ -88,7 +88,7 @@ export default function VoiceView() {
     </button>
     <p className="voice__state" role="status">{stateText}</p>
     <form className="manual" onSubmit={onManual}>
-      <input value={manual} onChange={event => setManual(event.target.value)} placeholder="или введите фразу: А-1-1, где лежит скотч…" aria-label="Фраза вручную"/>
+      <input value={manual} onChange={event => setManual(event.target.value)} placeholder="или введите фразу: А-1-1, где лежит шампунь…" aria-label="Фраза вручную"/>
       <button type="submit" disabled={loading || listening || !manual.trim()}>Найти</button>
     </form>
     {result && <div className={'result result--' + result.status} data-testid="voice-result">

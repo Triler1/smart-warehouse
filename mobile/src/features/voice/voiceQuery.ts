@@ -3,7 +3,7 @@
  * для экрана и озвучки.
  *
  *   «Остатки в ячейке А-1-1»  → товары и количества в ячейке (обязательная команда ТЗ)
- *   «Где лежит скотч»         → ячейки, где есть товар, и количества
+ *   «Где лежит шампунь»       → ячейки, где есть товар, и количества
  *   «Мои задания»             → невыполненные задания
  */
 import { displayCandidate, guessPartsCount, resolveCell } from './addressParser'
@@ -39,7 +39,8 @@ export interface VoiceResult {
 }
 
 export const HINT_PHRASE = 'Остатки в ячейке А-1-1'
-export const EXTRA_HINTS = ['Где лежит скотч', 'Мои задания']
+const MAX_PRODUCT_GROUPS = 3
+export const EXTRA_HINTS = ['Где лежит шампунь', 'Мои задания']
 
 /** 1 штука, 2 штуки, 5 штук. */
 function pluralForm(n: number, forms: [string, string, string]): string {
@@ -63,9 +64,20 @@ function spokenQuantity(n: number, unit?: string): string {
   return n + ' ' + noun
 }
 
-/** "А-1-1" → "А 1 1": так TTS не читает дефис как «минус». */
+/** Латинские буквы зон из данных (A-1-1, B-1-5) → как их произносят по-русски. */
+const ZONE_SPOKEN: Record<string, string> = { A: 'А', B: 'Бэ', C: 'Цэ', D: 'Дэ', E: 'Е', F: 'Эф' }
+
+/**
+ * "A-1-1" → "А 1 1", "B-1-12" → "Бэ 1 12": русский синтез не читает дефис
+ * как «минус», а латинскую A — как «эй».
+ */
 export function spokenAddress(address: string): string {
-  return address.replace(/[\-–—_.]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return address
+    .replace(/(^|[\s(])([A-Z])(?=[\s\-–—_.]*\d)/g, (_, pre: string, z: string) => pre + (ZONE_SPOKEN[z] ?? z))
+    .replace(/(^|\s)Б(?=[\s\-–—_.]*\d)/g, '$1Бэ')
+    .replace(/[\-–—_.]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 export function buildAnswer(address: string, lines: { name: string; quantity: number; unit?: string }[]): string {
@@ -87,6 +99,14 @@ const errorText = (e: unknown, fallback: string) => (e as Error)?.message || fal
 
 /* ------------------------------ Остатки в ячейке ------------------------------ */
 
+const CYR_ZONE_TO_LAT: Record<string, string> = { А: 'A', Б: 'B', В: 'V', Г: 'G', Д: 'D', К: 'K', С: 'S' }
+
+/** Адрес-догадку показываем латиницей, если на складе адреса латинские (A-9-9). */
+function toWarehouseAlphabet(address: string | null, latin: boolean): string | null {
+  if (!address || !latin) return address
+  return address.replace(/^[А-ЯЁ]+/, (z) => [...z].map((ch) => CYR_ZONE_TO_LAT[ch] ?? ch).join(''))
+}
+
 async function cellQuery(phrases: string[]): Promise<VoiceResult> {
   const r = base('cell', phrases[0] ?? '', 'Адрес')
   let cells: Cell[]
@@ -97,7 +117,8 @@ async function cellQuery(phrases: string[]): Promise<VoiceResult> {
   }
   const hit = resolveCell(phrases, cells)
   if (!hit) {
-    const guess = displayCandidate(phrases, guessPartsCount(cells))
+    const latin = cells.length > 0 && cells.every((c) => !/[А-ЯЁ]/i.test(c.address))
+    const guess = toWarehouseAlphabet(displayCandidate(phrases, guessPartsCount(cells)), latin)
     if (guess) {
       return {
         ...r, status: 'unknown-address', subject: guess, address: guess,
@@ -140,7 +161,7 @@ async function productQuery(phrases: string[]): Promise<VoiceResult> {
       const it = detectIntent(p)
       if (it.kind !== 'product') continue
       query ||= it.query
-      found = matchProducts(it.query, products)
+      found = matchProducts(it.query, products, 50)
       if (found.length) {
         heard = p
         query = it.query
@@ -154,33 +175,56 @@ async function productQuery(phrases: string[]): Promise<VoiceResult> {
       }
     }
     const cellById = new Map(cells.map((c) => [c.id, c]))
+    // В справочнике организаторов названия повторяются (три «Вода питьевая» с разными
+    // кодами) — объединяем такие товары в одну группу и различаем по артикулу.
+    const groups = new Map<string, typeof found>()
+    for (const p of found) {
+      const key = p.name.trim().toLowerCase()
+      groups.set(key, [...(groups.get(key) ?? []), p])
+    }
+    // сначала варианты, которые есть на складе
+    const inStock = (g: typeof found) => g.some((p) => stocks.some((s) => s.product_id === p.id && s.quantity > 0))
+    const ordered = [...groups.values()]
+    const shown = [...ordered.filter(inStock), ...ordered.filter((g) => !inStock(g))].slice(0, MAX_PRODUCT_GROUPS)
     const lines: VoiceLine[] = []
     const parts: string[] = []
-    for (const p of found) {
-      const rows = stocks
-        .filter((s) => s.product_id === p.id && s.quantity > 0)
-        .map((s) => ({ addr: cellById.get(s.cell_id)?.address ?? `#${s.cell_id}`, qty: s.quantity }))
+    for (const group of shown) {
+      const name = group[0].name
+      const several = group.length > 1
+      const rows = group
+        .flatMap((p) => stocks
+          .filter((s) => s.product_id === p.id && s.quantity > 0)
+          .map((s) => ({ p, addr: cellById.get(s.cell_id)?.address ?? `#${s.cell_id}`, qty: s.quantity })))
         .sort((a, b) => a.addr.localeCompare(b.addr, 'ru', { numeric: true }))
       if (!rows.length) {
-        parts.push(`${p.name}: на складе нет.`)
-        lines.push({ key: `${p.id}-none`, title: p.name, subtitle: 'нет на складе', quantity: 0 })
+        parts.push(`${name}: на складе нет.`)
+        lines.push({ key: `${group[0].id}-none`, title: name, subtitle: 'нет на складе', quantity: 0 })
         continue
       }
       for (const row of rows) {
-        lines.push({ key: `${p.id}-${row.addr}`, title: row.addr, subtitle: p.name, quantity: row.qty })
+        const label = several && row.p.sku ? `${name} · ${row.p.sku}` : name
+        lines.push({
+          key: `${row.p.id}-${row.addr}`,
+          title: row.addr,
+          subtitle: row.p.unit ? `${label} · ${row.p.unit}` : label,
+          quantity: row.qty,
+        })
       }
-      const total = rows.reduce((s, x) => s + x.qty, 0)
-      const where = rows.map((x) => `${spokenAddress(x.addr)} — ${spokenQuantity(x.qty, p.unit)}`).join('; ')
-      parts.push(
-        rows.length > 1
-          ? `${p.name}: в ячейках ${where}. Всего ${spokenQuantity(total, p.unit)}.`
-          : `${p.name}: ячейка ${where}.`,
-      )
+      const where = rows.map((x) => `${spokenAddress(x.addr)} — ${spokenQuantity(x.qty, x.p.unit)}`).join('; ')
+      const units = new Set(rows.map((x) => (x.p.unit ?? '').toLowerCase()))
+      const total = rows.reduce((sum, x) => sum + x.qty, 0)
+      const totalText = units.size === 1 ? ` Всего ${spokenQuantity(total, rows[0].p.unit)}.` : ''
+      parts.push(rows.length > 1 ? `${name}: в ячейках ${where}.${totalText}` : `${name}: ячейка ${where}.`)
+    }
+    const rest = groups.size - shown.length
+    if (rest > 0) {
+      const similar = pluralForm(rest, ['похожее наименование', 'похожих наименования', 'похожих наименований'])
+      parts.push(`Есть ещё ${rest} ${similar} — уточните название.`)
     }
     const anyStock = lines.some((l) => (l.quantity ?? 0) > 0)
     return {
       ...r, heard, status: anyStock ? 'ok' : 'empty',
-      subject: found.map((p) => p.name).join(', '),
+      subject: shown.map((g) => g[0].name).join(', '),
       lines, answer: parts.join(' '),
     }
   } catch (e) {
