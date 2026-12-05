@@ -1,15 +1,20 @@
 CREATE TABLE products (
-    id   serial PRIMARY KEY,
-    name text NOT NULL,
-    code text NOT NULL UNIQUE
+    id       serial PRIMARY KEY,
+    name     text NOT NULL,
+    code     text NOT NULL UNIQUE,
+    sku      text NOT NULL UNIQUE,
+    category text,
+    unit     text
 );
 
 CREATE TABLE cells (
-    id      serial PRIMARY KEY,
-    address text NOT NULL UNIQUE,
-    zone    text NOT NULL,
-    x       int  NOT NULL,
-    y       int  NOT NULL
+    id            serial PRIMARY KEY,
+    address       text NOT NULL UNIQUE,
+    zone          text NOT NULL,
+    x             int  NOT NULL,
+    y             int  NOT NULL,
+    capacity      int,
+    location_type text
 );
 
 CREATE TABLE stocks (

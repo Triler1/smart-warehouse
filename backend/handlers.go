@@ -59,7 +59,7 @@ func decrementStock(tx *sql.Tx, productID int, cellID int, qty int) error {
 }
 
 func handleProducts(w http.ResponseWriter, r *http.Request) {
-	rows, err := db.Query("SELECT id, name, code FROM products ORDER BY id")
+	rows, err := db.Query("SELECT id, name, code, sku, COALESCE(category,''), COALESCE(unit,'') FROM products ORDER BY id")
 	if err != nil {
 		writeError(w, 500, "внутренняя ошибка")
 		return
@@ -69,7 +69,7 @@ func handleProducts(w http.ResponseWriter, r *http.Request) {
 	list := []Product{}
 	for rows.Next() {
 		var p Product
-		if err := rows.Scan(&p.ID, &p.Name, &p.Code); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Code, &p.SKU, &p.Category, &p.Unit); err != nil {
 			writeError(w, 500, "внутренняя ошибка")
 			return
 		}
@@ -82,10 +82,11 @@ func handleProducts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, list)
 }
 
+
 func handleProductByCode(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
 	var p Product
-	err := db.QueryRow("SELECT id, name, code FROM products WHERE code = $1", code).Scan(&p.ID, &p.Name, &p.Code)
+	err := db.QueryRow("SELECT id, name, code, sku, COALESCE(category,''), COALESCE(unit,'') FROM products WHERE code = $1", code).Scan(&p.ID, &p.Name, &p.Code, &p.SKU, &p.Category, &p.Unit)
 	if errors.Is(err, sql.ErrNoRows) {
 		writeError(w, 404, "код не найден")
 		return
@@ -98,7 +99,7 @@ func handleProductByCode(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleCells(w http.ResponseWriter, r *http.Request) {
-	rows, err := db.Query("SELECT id, address, zone, x, y FROM cells ORDER BY id")
+	rows, err := db.Query("SELECT id, address, zone, x, y, COALESCE(capacity,0), COALESCE(location_type,'') FROM cells ORDER BY id")
 	if err != nil {
 		writeError(w, 500, "внутренняя ошибка")
 		return
@@ -108,7 +109,7 @@ func handleCells(w http.ResponseWriter, r *http.Request) {
 	list := []Cell{}
 	for rows.Next() {
 		var c Cell
-		if err := rows.Scan(&c.ID, &c.Address, &c.Zone, &c.X, &c.Y); err != nil {
+		if err := rows.Scan(&c.ID, &c.Address, &c.Zone, &c.X, &c.Y, &c.Capacity, &c.LocationType); err != nil {
 			writeError(w, 500, "внутренняя ошибка")
 			return
 		}

@@ -3,17 +3,22 @@ package main
 import "time"
 
 type Product struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
-	Code string `json:"code"`
+	ID       int    `json:"id"`
+	Name     string `json:"name"`
+	Code     string `json:"code"`
+	SKU      string `json:"sku"`
+	Category string `json:"category"`
+	Unit     string `json:"unit"`
 }
 
 type Cell struct {
-	ID      int    `json:"id"`
-	Address string `json:"address"`
-	Zone    string `json:"zone"`
-	X       int    `json:"x"`
-	Y       int    `json:"y"`
+	ID           int    `json:"id"`
+	Address      string `json:"address"`
+	Zone         string `json:"zone"`
+	X            int    `json:"x"`
+	Y            int    `json:"y"`
+	Capacity     int    `json:"capacity"`
+	LocationType string `json:"location_type"`
 }
 
 type Stock struct {
