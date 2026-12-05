@@ -220,6 +220,38 @@ export function createWarehouse({ products, cells, stocks }: Inventory) {
 export type Warehouse = ReturnType<typeof createWarehouse>
 export type OpenMap = (cellId?: EntityId, productId?: EntityId) => void
 
+export type LoadBand = 'empty' | 'low' | 'medium' | 'busy' | 'high' | 'full' | 'unknown'
+
+export const loadLegend: { band: LoadBand; label: string }[] = [
+  { band: 'empty', label: '0%' },
+  { band: 'low', label: '<25%' },
+  { band: 'medium', label: '25–<50%' },
+  { band: 'busy', label: '50–<75%' },
+  { band: 'high', label: '75–<100%' },
+  { band: 'full', label: '100%+' },
+  { band: 'unknown', label: 'Нет данных' }
+]
+
+export function capacityLoad(quantity: number, capacity?: number): number | null {
+  return typeof capacity === 'number' && Number.isSafeInteger(capacity) && capacity > 0
+    ? quantity / capacity * 100 : null
+}
+
+export function loadBand(percent: number | null): LoadBand {
+  if (percent === null) return 'unknown'
+  if (percent === 0) return 'empty'
+  if (percent < 25) return 'low'
+  if (percent < 50) return 'medium'
+  if (percent < 75) return 'busy'
+  if (percent < 100) return 'high'
+  return 'full'
+}
+
+const loadNumber = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 })
+export function loadLabel(percent: number | null) {
+  return percent === null ? '—' : loadNumber.format(percent) + '%'
+}
+
 export function placementOptions(warehouse: Warehouse, tasks: Task[], productId: EntityId) {
   const incomingByCell = new Map<EntityId, number>()
   for (const task of tasks) {

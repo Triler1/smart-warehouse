@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { blockFaces, cellSize, createProjection, cuboidFaces, layoutWarehouse, rackParts, routeToCell, type Point3 } from '../warehouseScene'
-import { number, type EntityId, type Warehouse } from '../warehouse'
+import { capacityLoad, loadBand, loadLabel, number, type EntityId, type Warehouse } from '../warehouse'
 
 interface Props {
   warehouse: Warehouse
   selectedId?: EntityId
   matches: Set<EntityId>
+  heatmap: boolean
   onSelect: (id: EntityId) => void
 }
 
@@ -13,7 +14,7 @@ const initialCamera = { yaw: -.42, pitch: .95, zoom: 1, offsetX: 0, offsetY: 0 }
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
 const WIDTH = 880, HEIGHT = 530
 
-export default function WarehouseScene({ warehouse, selectedId, matches, onSelect }: Props) {
+export default function WarehouseScene({ warehouse, selectedId, matches, heatmap, onSelect }: Props) {
   const [camera, setCamera] = useState(initialCamera)
   const [hoveredId, setHoveredId] = useState<EntityId | null>(null)
   const [dragging, setDragging] = useState(false)
@@ -103,7 +104,7 @@ export default function WarehouseScene({ warehouse, selectedId, matches, onSelec
 
   return <div className="warehouse-scene">
     <div className="scene-toolbar">
-      <div className="scene-view-label"><span className="scene-live-dot"/>Модель склада <small>· {blocks.length} ячеек</small></div>
+      <div className="scene-view-label"><span className="scene-live-dot"/>{heatmap ? 'Тепловая карта 3D' : 'Модель склада'} <small>· {blocks.length} ячеек</small></div>
       <div className="scene-controls" role="group" aria-label="Управление 3D-картой">
         <button type="button" title="Повернуть влево" aria-label="Повернуть влево" onClick={() => rotate(-Math.PI / 8)}>↶</button>
         <button type="button" title="Повернуть вправо" aria-label="Повернуть вправо" onClick={() => rotate(Math.PI / 8)}>↷</button>
@@ -146,15 +147,16 @@ export default function WarehouseScene({ warehouse, selectedId, matches, onSelec
         const faces = blockFaces(block, projection.xSide, projection.zSide)
         const label = screen(faces.center)
         const qty = quantities.get(cell.id) ?? 0
+        const percent = capacityLoad(qty, cell.capacity)
         const selected = cell.id === selectedId
         const matched = matches.has(cell.id)
         const addressSize = clamp(scale * .17, 8, 14)
-        const labelWidth = Math.max(26, cell.address.length * addressSize * .61 + 8)
-        const description = `${cell.address} · ${qty ? number(qty) + ' ед.' : 'Пусто'}${cell.capacity ? ' из ' + number(cell.capacity) + ' ед.' : ''}`
+        const labelWidth = Math.max(26, Math.max(cell.address.length, heatmap ? loadLabel(percent).length : 0) * addressSize * .61 + 8)
+        const description = `${cell.address} · ${qty ? number(qty) + ' ед.' : 'Пусто'}${cell.capacity ? ' из ' + number(cell.capacity) + ' ед.' : ''}${heatmap ? ' · загрузка ' + (percent === null ? 'неизвестна' : loadLabel(percent)) : ''}`
         const parts = rackParts(block, qty).sort((a, b) => projection.depth([a.x + a.width / 2, a.y + a.height / 2, a.z + a.depth / 2])
           - projection.depth([b.x + b.width / 2, b.y + b.height / 2, b.z + b.depth / 2]))
         return <g key={cell.id} data-scene-cell={blocks.indexOf(block)} role="button" tabIndex={0} aria-label={description} aria-pressed={selected}
-          className={['scene-cell', qty > 0 ? 'occupied' : 'free', matched && 'match', selected && 'chosen'].filter(Boolean).join(' ')}
+          className={['scene-cell', heatmap && 'heat-cell heat-' + loadBand(percent), qty > 0 ? 'occupied' : 'free', matched && 'match', selected && 'chosen'].filter(Boolean).join(' ')}
           onPointerEnter={() => { if (!drag.current) setHoveredId(cell.id) }} onPointerLeave={() => setHoveredId(null)}
           onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect(cell.id) } }}
           onClick={event => { if (event.detail === 0) onSelect(cell.id) }}>
@@ -177,16 +179,17 @@ export default function WarehouseScene({ warehouse, selectedId, matches, onSelec
               {tape && <polyline className="scene-box-tape" points={polygon(tape)}/>}
             </g>
           })}
-          {scale >= 25 && <g className="scene-address-plate" transform={`translate(${label[0]},${label[1] - 5})`}>
-            <rect x={-labelWidth / 2} y={-addressSize / 2 - 2} width={labelWidth} height={addressSize + 4} rx="2"/>
+          {scale >= 25 && <g className="scene-address-plate" transform={`translate(${label[0]},${label[1] - (heatmap ? addressSize + 5 : 5)})`}>
+            <rect x={-labelWidth / 2} y={-addressSize / 2 - 2} width={labelWidth} height={heatmap ? addressSize * 2 + 5 : addressSize + 4} rx="2"/>
             <text className="scene-address" fontSize={addressSize} textAnchor="middle" dominantBaseline="middle">{cell.address}</text>
+            {heatmap && <text className="scene-address scene-load-label" y={addressSize + 1} fontSize={addressSize} textAnchor="middle" dominantBaseline="middle">{loadLabel(percent)}</text>}
           </g>}
         </g>
       })}
     </svg>
     <div className="scene-bottom">
       <span>Перетащите для вращения · Shift + перетаскивание — сдвиг · прокрутка — масштаб</span>
-      {activeCell && <strong className="mono">{activeCell.address} · {number(quantities.get(activeCell.id) ?? 0)} ед.</strong>}
+      {activeCell && <strong className="mono">{activeCell.address} · {number(quantities.get(activeCell.id) ?? 0)} ед.{heatmap && ' · ' + loadLabel(capacityLoad(quantities.get(activeCell.id) ?? 0, activeCell.capacity))}</strong>}
     </div>
     <p className="scene-caption">Коробки условно показывают {unknownCapacity ? 'количество (без вместимости — на каждые 10 ед., до 6 коробок)' : 'долю занятой вместимости (до 6 коробок)'}. Маршрут от условного входа, без привязки к физическим размерам.</p>
   </div>
