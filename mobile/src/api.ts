@@ -13,6 +13,13 @@ export class ApiError extends Error {
   }
 }
 
+export function friendlyError(error: unknown, fallback = 'Не удалось выполнить запрос'): string {
+  const message = error instanceof Error ? error.message : String(error ?? '')
+  return error instanceof TypeError || /failed to fetch|network|net::|connection|timed? ?out/i.test(message)
+    ? 'Нет связи с сервером. Проверьте подключение к сети.'
+    : message || fallback
+}
+
 const mockCells: Cell[] = [
   { id: 1, address: 'A-01-01', zone: 'A', x: 1, y: 1 },
   { id: 2, address: 'B-02-03', zone: 'B', x: 2, y: 3 }
@@ -48,6 +55,7 @@ const mockProducts: Product[] = [
   }
 ]
 
+const mockOperations: { task_id: number; actual_quantity: number }[] = []
 let mockTasks: WarehouseTask[] = [
   {
     id: 1,
@@ -90,7 +98,8 @@ function mockGetProductByCode(code: string) {
 function mockCompleteTask(id: number, actualQuantity: number) {
   const task = mockTasks.find((item) => item.id === id)
   if (!task) throw new ApiError('Задание не найдено', 404)
-  mockTasks = mockTasks.filter((item) => item.id !== id)
+  mockTasks = mockTasks.map((item) => item.id === id ? { ...item, status: 'completed' } : item)
+  mockOperations.push({ task_id: id, actual_quantity: actualQuantity })
   return { ...task, status: 'completed' as const, actual_quantity: actualQuantity }
 }
 
@@ -104,6 +113,10 @@ async function mockApi<T>(path: string, options: RequestInit): Promise<T> {
 
   if (method === 'GET' && pathname === '/api/products') {
     return [...mockProducts] as unknown as T
+  }
+
+  if (method === 'GET' && pathname === '/api/operations') {
+    return [...mockOperations] as unknown as T
   }
 
   if (method === 'GET' && pathname === '/api/cells') {

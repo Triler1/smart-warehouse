@@ -5,6 +5,7 @@ import WarehouseView from './views/WarehouseView'
 import ActivityView from './views/ActivityView'
 import { baseUrl } from './api'
 import { createTask, createWarehouse, loadActivity, loadInventory, type Activity, type CreateTaskRequest, type EntityId, type Inventory, type Page } from './warehouse'
+import brandMark from './assets/4stack.svg'
 
 const sections = [
   { id: 'products', label: 'Товары', icon: 'products' },
@@ -14,7 +15,7 @@ const sections = [
 ] as const
 
 const refreshIntervalMs = 3000
-const syncTime = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const syncTime = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 function errorMessage(error: unknown) {
   if (error instanceof TypeError) return 'Нет соединения с сервером'
@@ -126,11 +127,9 @@ export default function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand" aria-label="Smart Warehouse">
-          <svg className="brand-sign" viewBox="0 0 38 38" fill="none" aria-hidden="true">
-            <path fill="currentColor" d="M3 10 19 2l16 8-16 8z M3 15l16 8 16-8v6l-16 8-16-8z M3 26l16 8 16-8v3l-16 8-16-8z"/>
-          </svg>
-          <span>Smart<br/>Warehouse</span>
+        <div className="brand" aria-label="4Stack">
+          <img className="brand-sign" src={brandMark} alt=""/>
+          <span><b>4</b>Stack</span>
         </div>
         <nav aria-label="Разделы рабочего места">
           {sections.map(section => (
@@ -155,7 +154,7 @@ export default function App() {
               <i/>{refreshing ? 'Загрузка…' : currentError ? 'Ошибка загрузки' : currentReady ? 'Подключено' : 'Подключение…'}
             </span>
             {lastUpdatedAt !== null && <time className="sync-time" dateTime={new Date(lastUpdatedAt).toISOString()}
-              title="Время последнего успешного обновления. Автообновление каждые 3 секунды.">{updatedTime}</time>}
+              title="Время последнего успешного обновления (МСК). Автообновление каждые 3 секунды.">{updatedTime}</time>}
             <button className="refresh-button" type="button" disabled={refreshing || creating} onClick={() => void refresh(true)}><DeskIcon name="operations"/>Обновить</button>
           </div>
         </header>
@@ -169,7 +168,10 @@ export default function App() {
           {!currentReady && !currentError && <section className="connection-message" role="status"><strong>Загружаем данные склада…</strong></section>}
           {currentReady && warehouse && (
             page === 'products' ? <InventoryView warehouse={warehouse} selectedId={selectedProduct} onSelect={setSelectedProduct} onMap={openMap}/>
-            : page === 'warehouse' ? <WarehouseView warehouse={warehouse} initialCell={mapCell} initialProduct={mapProduct} onProduct={openProduct}/>
+            : page === 'warehouse' ? <WarehouseView warehouse={warehouse} initialCell={mapCell} initialProduct={mapProduct} onProduct={openProduct}
+                tasks={activity?.tasks ?? []} activityAvailable={activity !== null && !activityError}
+                canCreate={activity !== null && !activityError && !refreshing && !creating && !inventoryError && warehouse.products.length > 0}
+                onCreate={submitTask} onTasks={() => setPage('tasks')}/>
             : activity && <ActivityView key={page} warehouse={warehouse} activity={activity} journal={page === 'operations'}
                 canCreate={!refreshing && !creating && !currentError && warehouse.products.length > 0 && warehouse.cells.length > 0}
                 onCreate={submitTask} onMap={openMap} onProduct={openProduct}/>

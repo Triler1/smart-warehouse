@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { isRussianTtsAvailable, listenOnce, openTtsInstall, speak, stopListening, VoiceError } from './speech'
 import { EXTRA_HINTS, HINT_PHRASE, runVoiceQuery, type VoiceResult } from './voiceQuery'
+import { WaveIcon } from '../../components/BrandIcons'
 import './voice.css'
 
 export default function VoiceView() {
@@ -78,13 +79,12 @@ export default function VoiceView() {
 
   return <section className="voice">
     <header className="voice__head">
-      <h1>Голосовой запрос</h1>
-      <p className="voice__hint">Нажмите микрофон и скажите: «{HINT_PHRASE}»</p>
+      <p className="voice__hint">Нажмите кнопку и скажите:<br/>«{HINT_PHRASE}»</p>
       <p className="voice__extra">Ещё: {EXTRA_HINTS.map(h => <span key={h}>«{h}» </span>)}</p>
     </header>
     <button className={['mic', listening && 'mic--active', loading && 'mic--busy'].filter(Boolean).join(' ')}
       disabled={loading} aria-label={listening ? 'Остановить' : 'Говорить'} data-testid="voice-mic" onClick={onMic}>
-      <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>
+      <WaveIcon size={68}/>
     </button>
     <p className="voice__state" role="status">{stateText}</p>
     <form className="manual" onSubmit={onManual}>
@@ -104,7 +104,7 @@ export default function VoiceView() {
         </tr>)}</tbody>
       </table>}
       <p className="result__answer">{result.answer}</p>
-      <button type="button" className="link" onClick={() => say(result.answer)}>🔊 Повторить ответ</button>
+      {result.status === 'error' ? <button type="button" className="link" disabled={loading || listening} onClick={() => void handle([result.heard], ++request.current)}>Повторить запрос</button> : <button type="button" className="link" onClick={() => say(result.answer)}>🔊 Повторить ответ</button>}
     </div>}
     {error && <p className="error" role="alert">{error}</p>}
     {ttsMissing && <p className="warn">Русский голос для озвучки не установлен. <button className="link" type="button" onClick={() => void openTtsInstall()}>Установить</button></p>}

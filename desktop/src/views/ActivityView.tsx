@@ -74,7 +74,7 @@ export default function ActivityView({ warehouse, activity, journal, canCreate, 
               {!journal && <td><span className={'task-status ' + task.status}><DeskIcon name={task.status === 'completed' ? 'check' : 'clock'}/>{statusNames[task.status]}</span></td>}
             </tr>
           })}
-          {!rows.length && <tr><td colSpan={journal ? 4 : 5} className="empty-message">{journal ? 'Подтверждённых операций пока нет' : 'Заданий с таким статусом нет'}</td></tr>}
+          {!rows.length && <tr><td colSpan={journal ? 4 : 5} className="empty-message"><DeskIcon name={journal ? 'operations' : 'tasks'}/><strong>{journal ? 'Подтверждённых операций пока нет' : 'Заданий с таким статусом нет'}</strong>{!journal && <button className="btn btn-secondary" type="button" disabled={!canCreate} onClick={() => { setCreatedTask(null); setShowDialog(true) }}>Создать задание</button>}</td></tr>}
         </tbody>
       </table></div>
     </section>

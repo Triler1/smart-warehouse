@@ -44,7 +44,7 @@ async function get<T>(path: string): Promise<T> {
       throw new Error('Сервер не ответил за 8 секунд.')
     }
     if (e instanceof TypeError || /fetch|network|JSON|token/i.test(msg)) {
-      throw new Error('Нет связи с сервером. Проверьте Wi‑Fi и VITE_API_BASE_URL в mobile/.env.')
+      throw new Error('Нет связи с сервером. Проверьте подключение к сети.')
     }
     throw e instanceof Error ? e : new Error(msg)
   }

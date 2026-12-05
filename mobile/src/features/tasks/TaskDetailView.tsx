@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BarcodeScanner } from '@capacitor-mlkit/barcode-scanning'
-import { ApiError, completeTask, getProductByCode } from '../../api'
+import { ApiError, completeTask, friendlyError, getProductByCode } from '../../api'
 import type { Product, TaskDisplay } from './types'
 import { TASK_TYPE_LABELS } from './types'
 import './tasks.css'
@@ -51,7 +51,7 @@ export default function TaskDetailView({ selection, onBack, onCompleted }: Props
       if (e instanceof ApiError && e.status === 404) {
         setScanError('Неизвестный код')
       } else {
-        setScanError(e instanceof Error ? e.message : 'Не удалось проверить код')
+        setScanError(friendlyError(e, 'Не удалось проверить код'))
       }
     } finally {
       setVerifying(false)
@@ -108,14 +108,14 @@ export default function TaskDetailView({ selection, onBack, onCompleted }: Props
       await completeTask(task.id, quantity, needsScan ? scannedCode : null)
       onCompleted()
     } catch (e) {
-      setServerError(e instanceof Error ? e.message : 'Не удалось подтвердить задание')
+      setServerError(friendlyError(e, 'Не удалось подтвердить задание'))
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <main className="tasks-view">
+    <main className="tasks-view task-detail">
       <button className="back" type="button" onClick={onBack}>
         ← Назад к заданиям
       </button>
@@ -171,10 +171,16 @@ export default function TaskDetailView({ selection, onBack, onCompleted }: Props
           <div className="manual">
             <input
               type="text"
+              inputMode="numeric"
               placeholder="Или введите код вручную"
               value={manualCode}
               disabled={verifying || submitting}
-              onChange={(event) => setManualCode(event.target.value)}
+              onChange={(event) => {
+                setManualCode(event.target.value)
+                setScannedCode(null)
+                setScannedProduct(null)
+                setScanError('')
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault()

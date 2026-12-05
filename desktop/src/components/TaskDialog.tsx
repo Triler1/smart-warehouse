@@ -5,6 +5,7 @@ import { number, operationNames, placementOptions, type CreateTaskRequest, type 
 interface Props {
   warehouse: Warehouse
   tasks: Task[]
+  initialCell?: EntityId
   onCreate: (request: CreateTaskRequest) => Promise<Task>
   onCreated: (task: Task) => void
   onClose: () => void
@@ -17,11 +18,11 @@ function optionId(items: { id: EntityId }[], value: string) {
   return items.find(item => optionValue(item.id) === value)?.id ?? null
 }
 
-export default function TaskDialog({ warehouse, tasks, onCreate, onCreated, onClose }: Props) {
+export default function TaskDialog({ warehouse, tasks, initialCell, onCreate, onCreated, onClose }: Props) {
   const [type, setType] = useState<OperationType>('putaway')
   const [productId, setProductId] = useState<EntityId | null>(null)
   const [from, setFrom] = useState<EntityId | null>(null)
-  const [to, setTo] = useState<EntityId | null>(null)
+  const [to, setTo] = useState<EntityId | null>(initialCell ?? null)
   const [quantity, setQuantity] = useState('1')
   const [search, setSearch] = useState('')
   const [error, setError] = useState('')
@@ -54,6 +55,13 @@ export default function TaskDialog({ warehouse, tasks, onCreate, onCreated, onCl
     setError('')
     if (next === 'putaway') setFrom(null)
     if (next === 'pick') setTo(null)
+    if (initialCell !== undefined) {
+      if (next === 'putaway' && to === null) setTo(initialCell)
+      if (next !== 'putaway' && from === null) {
+        setFrom(initialCell)
+        if (to === initialCell) setTo(null)
+      }
+    }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {

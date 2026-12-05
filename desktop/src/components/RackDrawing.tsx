@@ -25,21 +25,21 @@ export default function RackDrawing({ warehouse, highlighted }: { warehouse: War
       {racks.map(rack => (
         <g key={rack.zone} transform={'translate(' + rack.offset + ' ' + top + ')'}>
           <g transform="matrix(1 -.21 0 1 0 0)">
-            <path d={'M0 0 15 -8h' + rack.width + 'L' + rack.width + ' 0z'} fill="#3e5b52" stroke="#89a393" strokeWidth="1"/>
-            <path d={'m' + rack.width + ' 0 15-8v' + rack.height + 'l-15 8z'} fill="#29473f" stroke="#89a393" strokeWidth="1"/>
+            <path d={'M0 0 15 -8h' + rack.width + 'L' + rack.width + ' 0z'} fill="#3b555e" stroke="#849fa8" strokeWidth="1"/>
+            <path d={'m' + rack.width + ' 0 15-8v' + rack.height + 'l-15 8z'} fill="#274149" stroke="#849fa8" strokeWidth="1"/>
             {rack.slots.map(cell => (
               <g key={cell.id} transform={'translate(' + cell.x + ' ' + cell.y + ')'}>
-                <rect width="22.5" height="20" fill="#1b332e" stroke="#81988a" strokeWidth=".85"/>
+                <rect width="22.5" height="20" fill="#1a2e34" stroke="#7c959d" strokeWidth=".85"/>
                 {warehouse.occupiedCells.has(cell.id) && <g>
-                  <path d="m3 8 4-3h13l-4 3z" fill={highlighted.includes(cell.id) ? '#e8f3a7' : '#708b78'}/>
-                  <path d="M3 8h13v10H3z" fill={highlighted.includes(cell.id) ? '#d2e77a' : '#526d5e'}/>
-                  <path d="m16 8 4-3v10l-4 3z" fill={highlighted.includes(cell.id) ? '#a9c258' : '#3f5950'}/>
+                  <path d="m3 8 4-3h13l-4 3z" fill={highlighted.includes(cell.id) ? '#FFE9B0' : '#6a8791'}/>
+                  <path d="M3 8h13v10H3z" fill={highlighted.includes(cell.id) ? '#FFC247' : '#4e6871'}/>
+                  <path d="m16 8 4-3v10l-4 3z" fill={highlighted.includes(cell.id) ? '#B98633' : '#3c545c'}/>
                 </g>}
               </g>
             ))}
-            <path d={'M0 ' + rack.height + 'v5 M' + rack.width + ' ' + rack.height + 'v5 M' + (rack.width + 15) + ' ' + (rack.height - 8) + 'v5'} stroke="#96a99b" strokeWidth="2"/>
+            <path d={'M0 ' + rack.height + 'v5 M' + rack.width + ' ' + rack.height + 'v5 M' + (rack.width + 15) + ' ' + (rack.height - 8) + 'v5'} stroke="#92a6ad" strokeWidth="2"/>
           </g>
-          <text x={rack.width / 2} y={rack.height + 16} textAnchor="middle" fill="#c0cfc0" fontSize="9" letterSpacing="1.4" fontFamily="monospace">ЗОНА {rack.zone}</text>
+          <text x={rack.width / 2} y={rack.height + 16} textAnchor="middle" fill="#beccd1" fontSize="9" letterSpacing="1.4" fontFamily="monospace">ЗОНА {rack.zone}</text>
         </g>
       ))}
     </svg>

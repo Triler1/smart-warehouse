@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, getPendingTasks } from '../../api'
+import { api, friendlyError } from '../../api'
 import type { Cell, Product, TaskDisplay, WarehouseTask } from './types'
 import { TASK_TYPE_LABELS } from './types'
 import './tasks.css'
@@ -12,6 +12,7 @@ export default function TaskListView({ onSelect }: Props) {
   const [tasks, setTasks] = useState<WarehouseTask[]>([])
   const [products, setProducts] = useState<Product[]>([])
   const [cells, setCells] = useState<Cell[]>([])
+  const [operations, setOperations] = useState<{ task_id: number; actual_quantity: number }[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const inFlight = useRef(false)
@@ -22,18 +23,20 @@ export default function TaskListView({ onSelect }: Props) {
     inFlight.current = true
     if (!silent) setLoading(true)
     try {
-      const [taskList, productList, cellList] = await Promise.all([
-        getPendingTasks(),
+      const [taskList, productList, cellList, operationList] = await Promise.all([
+        api<WarehouseTask[]>('/api/tasks'),
         api<Product[]>('/api/products'),
-        api<Cell[]>('/api/cells')
+        api<Cell[]>('/api/cells'),
+        api<{ task_id: number; actual_quantity: number }[]>('/api/operations').catch(() => [])
       ])
       if (!alive.current) return
-      setTasks(taskList)
-      setProducts(productList)
-      setCells(cellList)
+      setTasks(taskList ?? [])
+      setProducts(productList ?? [])
+      setCells(cellList ?? [])
+      setOperations(operationList ?? [])
       setError('')
     } catch (e) {
-      if (alive.current) setError(e instanceof Error ? e.message : 'Не удалось загрузить задания')
+      if (alive.current) setError(friendlyError(e, 'Не удалось загрузить задания'))
     } finally {
       inFlight.current = false
       if (alive.current) setLoading(false)
@@ -50,7 +53,9 @@ export default function TaskListView({ onSelect }: Props) {
     }
   }, [load])
 
-  const pendingTasks = useMemo(() => tasks.filter((task) => task.status === 'pending'), [tasks])
+  const pendingTasks = useMemo(() => tasks.filter((task) => task.status === 'pending').sort((a,b) => b.id - a.id), [tasks])
+  const completedTasks = useMemo(() => tasks.filter((task) => task.status === 'completed').sort((a,b) => b.id - a.id).slice(0,3), [tasks])
+  const facts = useMemo(() => new Map(operations.map(operation => [operation.task_id, operation.actual_quantity])), [operations])
   const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products])
   const cellById = useMemo(() => new Map(cells.map((cell) => [cell.id, cell])), [cells])
 
@@ -78,15 +83,15 @@ export default function TaskListView({ onSelect }: Props) {
   }
 
   return (
-    <main className="tasks-view">
-      <div className="toolbar">
-        <h2>Мои задания</h2>
+    <>
+      <header className="mobile-bar tasks-toolbar">
+        <h1>Мои задания</h1>
         <button className="refresh" type="button" disabled={loading} onClick={() => void load()}>
-          {loading ? 'Загрузка…' : 'Обновить'}
+          {loading ? 'Загрузка…' : '⟳ Обновить'}
         </button>
-      </div>
-
-      {error && <p className="error">{error}</p>}
+      </header>
+    <main className="tasks-view task-list">
+      {error && <div className="connection-card" role="alert"><strong>{error}</strong><button type="button" onClick={() => void load()}>Повторить</button></div>}
 
       {!loading && !error && pendingTasks.length === 0 && <p className="empty">Нет активных заданий.</p>}
 
@@ -94,15 +99,26 @@ export default function TaskListView({ onSelect }: Props) {
         <button key={task.id} className="task-card" type="button" onClick={() => selectTask(task)}>
           <span className="task-head">
             <span className={`badge ${task.type}`}>{TASK_TYPE_LABELS[task.type]}</span>
-            <span className="quantity">{task.planned_quantity} {productUnit(task)}</span>
+            <span className="badge pending">Новое</span>
           </span>
           <strong>{productName(task)}</strong>
           <span className="route">
-            <span>Из: {cellAddress(task.from_cell_id)}</span>
-            <span>В: {cellAddress(task.to_cell_id)}</span>
+            {task.from_cell_id !== null && <span>Откуда <b>{cellAddress(task.from_cell_id)}</b></span>}
+            {task.to_cell_id !== null && <span>Куда <b>{cellAddress(task.to_cell_id)}</b></span>}
+            <span>План <b>{task.planned_quantity} {productUnit(task)}</b></span>
           </span>
         </button>
       ))}
+      {completedTasks.map(task => <article key={task.id} className="task-card completed-card">
+        <span className="task-head"><span className="badge completed">Выполнено</span></span>
+        <strong>{productName(task)}</strong>
+        <span className="route">
+          {task.from_cell_id !== null && <span>Откуда <b>{cellAddress(task.from_cell_id)}</b></span>}
+          {task.to_cell_id !== null && <span>Куда <b>{cellAddress(task.to_cell_id)}</b></span>}
+          <span>{facts.has(task.id) ? 'Факт' : 'План'} <b>{facts.get(task.id) ?? task.planned_quantity} {productUnit(task)}</b></span>
+        </span>
+      </article>)}
     </main>
+    </>
   )
 }

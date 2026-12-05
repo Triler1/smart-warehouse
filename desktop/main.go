@@ -39,11 +39,11 @@ func main() {
 		static.ServeHTTP(w, r)
 	})
 	app := application.New(application.Options{
-		Name:   "Smart Warehouse",
+		Name:   "4Stack",
 		Assets: application.AssetOptions{Handler: handler},
 	})
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Smart Warehouse", Width: 1200, Height: 800, URL: "/",
+		Title: "4Stack — Smart Warehouse", Width: 1200, Height: 800, URL: "/",
 	})
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
