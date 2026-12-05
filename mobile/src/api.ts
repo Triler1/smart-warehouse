@@ -1,18 +1,151 @@
+import type { Cell, Product, WarehouseTask } from './features/tasks/types'
+
 const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? 'http://10.0.2.2:8080').replace(/\/$/, '')
+const useMock = import.meta.env.VITE_USE_MOCK === 'true'
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+const mockCells: Cell[] = [
+  { id: 1, address: 'A-01-01', zone: 'A', x: 1, y: 1 },
+  { id: 2, address: 'B-02-03', zone: 'B', x: 2, y: 3 }
+]
+
+const mockProducts: Product[] = [
+  { id: 101, name: 'Терминал сбора данных', code: '4600000000001' },
+  { id: 102, name: 'Принтер этикеток Zebra', code: '4600000000002' },
+  { id: 103, name: 'Сканер штрихкодов Honeywell', code: '4601234567890' }
+]
+
+let mockTasks: WarehouseTask[] = [
+  {
+    id: 1,
+    type: 'putaway',
+    product_id: 101,
+    from_cell_id: null,
+    to_cell_id: 1,
+    planned_quantity: 10,
+    status: 'pending',
+    created_at: '2026-12-05T09:00:00.000Z'
+  },
+  {
+    id: 2,
+    type: 'transfer',
+    product_id: 102,
+    from_cell_id: 1,
+    to_cell_id: 2,
+    planned_quantity: 5,
+    status: 'pending',
+    created_at: '2026-12-05T09:01:00.000Z'
+  },
+  {
+    id: 3,
+    type: 'pick',
+    product_id: 103,
+    from_cell_id: 2,
+    to_cell_id: null,
+    planned_quantity: 3,
+    status: 'pending',
+    created_at: '2026-12-05T09:02:00.000Z'
+  }
+]
+
+function mockGetProductByCode(code: string) {
+  const product = mockProducts.find((item) => item.code === code)
+  if (!product) throw new ApiError('Неизвестный код', 404)
+  return { ...product, barcode: product.code }
+}
+
+function mockCompleteTask(id: number, actualQuantity: number) {
+  const task = mockTasks.find((item) => item.id === id)
+  if (!task) throw new ApiError('Задание не найдено', 404)
+  mockTasks = mockTasks.filter((item) => item.id !== id)
+  return { ...task, status: 'completed' as const, actual_quantity: actualQuantity }
+}
+
+async function mockApi<T>(path: string, options: RequestInit): Promise<T> {
+  const [pathname] = path.split('?')
+  const method = (options.method ?? 'GET').toUpperCase()
+
+  if (method === 'GET' && pathname === '/api/tasks') {
+    return [...mockTasks] as unknown as T
+  }
+
+  if (method === 'GET' && pathname === '/api/products') {
+    return [...mockProducts] as unknown as T
+  }
+
+  if (method === 'GET' && pathname === '/api/cells') {
+    return [...mockCells] as unknown as T
+  }
+
+  const codePrefix = '/api/products/by-code/'
+  if (method === 'GET' && pathname.startsWith(codePrefix)) {
+    const code = decodeURIComponent(pathname.slice(codePrefix.length))
+    return mockGetProductByCode(code) as unknown as T
+  }
+
+  const completeMatch = pathname.match(/^\/api\/tasks\/(\d+)\/complete$/)
+  if (method === 'POST' && completeMatch) {
+    const body = options.body ? JSON.parse(String(options.body)) : {}
+    return mockCompleteTask(Number(completeMatch[1]), Number(body.actual_quantity)) as unknown as T
+  }
+
+  throw new ApiError(`HTTP 404`, 404)
+}
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (useMock) return mockApi<T>(path, options)
+
   const headers = new Headers(options.headers)
   if (options.body) headers.set('Content-Type', 'application/json')
-  const response = await fetch(baseUrl + path, { cache: 'no-store', signal: AbortSignal.timeout(8000), ...options, headers })
-  let data: T
+  const response = await fetch(baseUrl + path, { ...options, headers })
+
+  let data: unknown = null
   try {
     data = await response.json()
   } catch {
-    throw new Error(response.ok ? 'Сервер не вернул JSON' : `HTTP ${response.status}`)
+    data = null
   }
+
   if (!response.ok) {
-    const message = data && typeof data === 'object' && 'error' in data ? data.error : null
-    throw new Error(typeof message === 'string' && message ? message : `HTTP ${response.status}`)
+    const error =
+      data && typeof data === 'object' && 'error' in data ? String(data.error) : `HTTP ${response.status}`
+    throw new ApiError(error, response.status)
   }
+
   return data as T
+}
+
+/** Задания в статусе pending (готовые к выполнению). */
+export async function getPendingTasks(): Promise<WarehouseTask[]> {
+  const tasks = await api<WarehouseTask[]>('/api/tasks')
+  return tasks.filter((task) => task.status === 'pending')
+}
+
+/** Поиск товара по штрихкоду. Для неизвестного кода выбрасывает ApiError(404). */
+export async function getProductByCode(code: string): Promise<Product> {
+  return api<Product>(`/api/products/by-code/${encodeURIComponent(code)}`)
+}
+
+/** Подтверждение задания; для pick обязателен scannedCode. */
+export async function completeTask(
+  id: number,
+  actualQuantity: number,
+  scannedCode: string | null
+): Promise<WarehouseTask> {
+  return api<WarehouseTask>(`/api/tasks/${id}/complete`, {
+    method: 'POST',
+    body: JSON.stringify({
+      actual_quantity: actualQuantity,
+      scanned_code: scannedCode
+    })
+  })
 }
