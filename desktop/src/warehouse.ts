@@ -220,6 +220,31 @@ export function createWarehouse({ products, cells, stocks }: Inventory) {
 export type Warehouse = ReturnType<typeof createWarehouse>
 export type OpenMap = (cellId?: EntityId, productId?: EntityId) => void
 
+export function placementOptions(warehouse: Warehouse, tasks: Task[], productId: EntityId) {
+  const incomingByCell = new Map<EntityId, number>()
+  for (const task of tasks) {
+    if (task.status !== 'pending' || task.to_cell_id === null
+        || (task.type !== 'putaway' && task.type !== 'transfer')) continue
+    incomingByCell.set(task.to_cell_id, (incomingByCell.get(task.to_cell_id) ?? 0) + task.planned_quantity)
+  }
+
+  return warehouse.cells.flatMap(cell => {
+    const capacity = cell.capacity
+    if (typeof capacity !== 'number' || !Number.isSafeInteger(capacity) || capacity <= 0) return []
+    const contents = warehouse.contentsOf(cell.id)
+    const occupied = contents.reduce((sum, item) => sum + item.quantity, 0)
+    const incoming = incomingByCell.get(cell.id) ?? 0
+    const available = Math.max(0, capacity - occupied - incoming)
+    const sameProduct = contents.some(item => item.product.id === productId)
+    const empty = occupied === 0 && incoming === 0
+    return [{
+      cell, capacity, available, occupied, incoming,
+      priority: sameProduct ? 0 : empty ? 1 : 2,
+      reason: sameProduct ? 'Есть тот же товар' : empty ? 'Свободная ячейка' : 'Есть другие товары или поступления'
+    }]
+  }).sort((a, b) => a.priority - b.priority || a.available - b.available || compareCells(a.cell, b.cell))
+}
+
 export function matchesAddress(address: string, query: string) {
   const normalized = (value: string) => value.toUpperCase().trim()
     .replace(/\s*[-–—]\s*/g, '-').replace(/^A/, 'А').replace(/^B/, 'Б')

@@ -78,7 +78,7 @@ export default function ActivityView({ warehouse, activity, journal, canCreate, 
         </tbody>
       </table></div>
     </section>
-    {!journal && showDialog && <TaskDialog warehouse={warehouse} onCreate={onCreate}
+    {!journal && showDialog && <TaskDialog warehouse={warehouse} tasks={tasks} onCreate={onCreate}
       onClose={() => setShowDialog(false)}
       onCreated={task => { setCreatedTask(task.id); setFilter(task.status); setShowDialog(false) }}/>}
   </>

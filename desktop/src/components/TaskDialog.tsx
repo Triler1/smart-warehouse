@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import DeskIcon from './DeskIcon'
-import { number, operationNames, type CreateTaskRequest, type EntityId, type OperationType, type Task, type Warehouse } from '../warehouse'
+import { number, operationNames, placementOptions, type CreateTaskRequest, type EntityId, type OperationType, type Task, type Warehouse } from '../warehouse'
 
 interface Props {
   warehouse: Warehouse
+  tasks: Task[]
   onCreate: (request: CreateTaskRequest) => Promise<Task>
   onCreated: (task: Task) => void
   onClose: () => void
@@ -16,7 +17,7 @@ function optionId(items: { id: EntityId }[], value: string) {
   return items.find(item => optionValue(item.id) === value)?.id ?? null
 }
 
-export default function TaskDialog({ warehouse, onCreate, onCreated, onClose }: Props) {
+export default function TaskDialog({ warehouse, tasks, onCreate, onCreated, onClose }: Props) {
   const [type, setType] = useState<OperationType>('putaway')
   const [productId, setProductId] = useState<EntityId | null>(null)
   const [from, setFrom] = useState<EntityId | null>(null)
@@ -34,6 +35,10 @@ export default function TaskDialog({ warehouse, onCreate, onCreated, onClose }: 
   const stockByCell = new Map(locations.map(item => [item.cell.id, item.quantity]))
   const available = from === null ? 0 : stockByCell.get(from) ?? 0
   const count = Number(quantity)
+  const validQuantity = Number.isSafeInteger(count) && count >= 1 && count <= 2147483647
+  const placement = type === 'putaway' && product ? placementOptions(warehouse, tasks, product.id) : []
+  const suggestions = validQuantity ? placement.filter(option => option.available >= count).slice(0, 3) : []
+  const selectedPlacement = placement.find(option => option.cell.id === to)
   const query = search.trim().toLocaleLowerCase('ru')
   const visibleProducts = warehouse.products.filter(item => item.id === productId
     || [item.name, item.code, item.sku ?? '', String(item.id)].some(value => value.toLocaleLowerCase('ru').includes(query)))
@@ -64,7 +69,7 @@ export default function TaskDialog({ warehouse, onCreate, onCreated, onClose }: 
     if (type === 'transfer' && from === to) {
       setError('Исходная и целевая ячейки должны различаться.'); return
     }
-    if (!Number.isSafeInteger(count) || count < 1 || count > 2147483647) {
+    if (!validQuantity) {
       setError('Введите целое количество от 1 до 2 147 483 647.'); return
     }
     const request: CreateTaskRequest = {
@@ -146,6 +151,10 @@ export default function TaskDialog({ warehouse, onCreate, onCreated, onClose }: 
                 {warehouse.cells.map(cell => <option key={optionValue(cell.id)} value={optionValue(cell.id)}
                   disabled={requiresSource && cell.id === from}>{cell.address}</option>)}
               </select>
+              {selectedPlacement && <small className="muted">
+                Доступно {number(selectedPlacement.available)} из {number(selectedPlacement.capacity)} ед.
+                {selectedPlacement.incoming > 0 && ' · ожидается ' + number(selectedPlacement.incoming) + ' ед.'}
+              </small>}
             </div>}
           </div>
           <div className="task-field">
@@ -155,6 +164,34 @@ export default function TaskDialog({ warehouse, onCreate, onCreated, onClose }: 
               <span>{product?.unit ?? 'ед.'}</span>
             </div>
           </div>
+          {type === 'putaway' && product && validQuantity && <section className="placement-suggestions" aria-label="Рекомендации размещения">
+            <div className="placement-heading">
+              <h3>Рекомендуемые ячейки</h3>
+              <p>С учётом остатков и открытых поступлений.</p>
+            </div>
+            {!placement.length
+              ? <p className="quiet-note">В данных склада отсутствует вместимость ячеек.</p>
+              : !suggestions.length
+              ? <p className="quiet-note">Нет ячеек, в которых достаточно места для {number(count)} {product.unit}</p>
+              : <div className="placement-list">
+                {suggestions.map((option, index) => <button type="button" key={option.cell.id}
+                  aria-pressed={option.cell.id === to}
+                  className={'placement-option' + (option.cell.id === to ? ' selected' : '')}
+                  onClick={() => { setTo(option.cell.id); setError('') }}>
+                  <span className="placement-address">
+                    <strong className="mono">{option.cell.address}</strong>
+                    {index === 0 && <small className="placement-preferred">Лучший вариант</small>}
+                    <small>{option.reason}</small>
+                  </span>
+                  <span className="placement-free"><strong>{number(option.available)} ед.</strong><small>доступно</small>
+                    {option.incoming > 0 && <small>ожидается {number(option.incoming)} ед.</small>}
+                  </span>
+                  <DeskIcon name={option.cell.id === to ? 'check' : 'arrow'}/>
+                </button>)}
+              </div>}
+            {selectedPlacement && selectedPlacement.available < count &&
+              <p className="task-warning">В выбранной ячейке недостаточно места с учётом открытых поступлений.</p>}
+          </section>}
           {requiresSource && product && from !== null && Number.isSafeInteger(count) && count > available &&
             <p className="task-warning">Запрошено больше текущего остатка. Сервер проверит доступное количество при подтверждении.</p>}
           <p className="quiet-note">Остатки изменятся после подтверждения задания кладовщиком.</p>
