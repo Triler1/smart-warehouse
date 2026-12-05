@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import DeskIcon from '../components/DeskIcon'
+import WarehouseScene from '../components/WarehouseScene'
 import { number, type EntityId, type Warehouse } from '../warehouse'
 
 interface Props { warehouse: Warehouse; initialCell: EntityId | null; initialProduct: EntityId | null; onProduct: (id: EntityId) => void }
@@ -7,6 +8,7 @@ interface Props { warehouse: Warehouse; initialCell: EntityId | null; initialPro
 export default function WarehouseView({ warehouse, initialCell, initialProduct, onProduct }: Props) {
   const [selectedId, setSelectedId] = useState(initialCell)
   const [filterProduct, setFilterProduct] = useState(initialProduct)
+  const [mode, setMode] = useState<'2d' | '3d'>('2d')
   const { cells, zones, occupiedCells, getCell, getProduct, contentsOf, locationsFor } = warehouse
   const selectedCell = (selectedId === null ? undefined : getCell(selectedId)) ?? cells[0]
   const contents = selectedCell ? contentsOf(selectedCell.id) : []
@@ -18,15 +20,24 @@ export default function WarehouseView({ warehouse, initialCell, initialProduct, 
     return { zone, slots, occupied: slots.filter(cell => occupiedCells.has(cell.id)).length }
   })
   return <>
-    <div className="page-heading"><h1>Карта склада</h1><span className="page-meta">Зоны: {zones.length} <b>·</b> Ячейки: {cells.length}</span></div>
+    <div className="page-heading"><h1>Карта склада</h1>
+      <div className="map-heading-controls">
+        <span className="page-meta">Зоны: {zones.length} <b>·</b> Ячейки: {cells.length}</span>
+        <div className="map-mode" role="group" aria-label="Режим карты">
+          <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>2D <span>План</span></button>
+          <button type="button" aria-pressed={mode === '3d'} onClick={() => setMode('3d')}>3D <span>Модель</span></button>
+        </div>
+      </div>
+    </div>
     <div className="split-view map-layout">
-      <section className="map-surface" aria-label="Схема склада">
+      <section className={'map-surface' + (mode === '3d' ? ' map-surface-3d' : '')} aria-label="Схема склада">
         <div className="plan-toolbar">
-          <div className="plan-key"><span><i className="free"/>Свободна</span><span><i className="used"/>Занята</span>{filteredProduct && <span><i className="found"/>Товар</span>}</div>
+          <div className="plan-key"><span><i className="free"/>Свободна</span><span><i className="used"/>Занята</span>{filteredProduct && <span><i className="found"/>Товар</span>}{mode === '3d' && <span><i className="active"/>Выбрана</span>}</div>
           {filteredProduct && <button className="filter-token" title="Снять подсветку товара" onClick={() => setFilterProduct(null)}>{filteredProduct.code}<DeskIcon name="close"/></button>}
         </div>
         {!groups.length && <p className="quiet-note">На складе пока нет ячеек.</p>}
-        {groups.map(group => <div key={group.zone} className="zone-block">
+        {mode === '3d' && cells.length > 0 && <WarehouseScene warehouse={warehouse} selectedId={selectedCell?.id} matches={matches} onSelect={setSelectedId}/>}
+        {mode === '2d' && groups.map(group => <div key={group.zone} className="zone-block">
           <div className="zone-heading"><h2>Зона {group.zone}</h2><span>{group.occupied} из {group.slots.length} занято</span></div>
           <div className={'cell-grid' + (group.slots.length > 12 ? ' dense' : '')}>
             {group.slots.map(cell => <button key={cell.id} className={['cell', occupiedCells.has(cell.id) && 'occupied', matches.has(cell.id) && 'match', selectedCell?.id === cell.id && 'chosen'].filter(Boolean).join(' ')}

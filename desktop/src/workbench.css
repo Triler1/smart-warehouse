@@ -288,6 +288,44 @@ tbody tr:last-child td { border-bottom: 0; }
 .plan-key .free { background: #fff; border: 1px dashed #91a18a; }
 .plan-key .used { background: #dbe6cf; border: 1px solid #8ea87e; }
 .plan-key .found { background: #e2efad; border: 1px solid #708644; }
+.plan-key .active { background: #25463a; border: 2px solid #a7cf61; }
+.map-heading-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 13px; }
+.map-mode { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: 6px; background: #e9ede5; }
+.map-mode button { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 0; border-radius: 3px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 620; }
+.map-mode button span { font-weight: 450; }
+.map-mode button[aria-pressed="true"] { background: var(--pine); color: #f5f8ed; }
+.map-surface-3d { background: var(--paper); }
+.map-surface-3d .plan-toolbar { margin-bottom: 12px; }
+.warehouse-scene { overflow: hidden; border: 1px solid #314d41; border-radius: 6px; background: #1e352d; color: #e7efde; }
+.scene-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 9px; padding: 12px; background: #263e34; border-bottom: 1px solid #456251; }
+.scene-view-label { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: 12px; font-weight: 620; }
+.scene-view-label small { font-weight: 450; color: #b3c4b4; }
+.scene-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #bddd83; box-shadow: 0 0 0 3px #bfdc8320; }
+.scene-controls { display: flex; align-items: center; gap: 4px; }
+.scene-controls button { display: grid; place-items: center; min-width: 29px; min-height: 29px; padding: 3px 7px; border: 1px solid #536d5d; border-radius: 4px; color: #e6efde; background: #2e483b; font-size: 16px; line-height: 1; }
+.scene-controls button:hover { background: #466652; }
+.scene-controls button:disabled { opacity: .4; cursor: default; }
+.scene-controls .scene-reset { font-size: 11px; margin-left: 3px; }
+.scene-scale { min-width: 39px; text-align: center; font: 11px var(--mono); color: #c9d9bf; }
+.scene-viewport { display: block; width: 100%; height: auto; aspect-ratio: 880 / 530; background-color: #20382f; background-image: radial-gradient(#66837345 .8px, transparent .9px); background-size: 16px 16px; cursor: grab; touch-action: none; user-select: none; }
+.scene-viewport.dragging, .scene-viewport.dragging .scene-cell { cursor: grabbing; }
+.scene-zone polygon { fill: #385244; stroke: #789482; stroke-width: 1; stroke-dasharray: 4 3; }
+.scene-zone text { fill: #bbd1bc; font: 640 12px var(--mono); paint-order: stroke; stroke: #20382f; stroke-width: 3px; stroke-linejoin: round; }
+.scene-cell { cursor: pointer; --face-top: #ccd8c9; --face-front: #8d9f90; --face-side: #728779; --edge: #637d6b; --label: #263e33; }
+.scene-cell.occupied { --face-top: #92ab73; --face-front: #647f51; --face-side: #4e6942; --edge: #acc49b; --label: #193325; }
+.scene-cell.match { --face-top: #d8ed95; --face-front: #a1bc61; --face-side: #779445; --edge: #e2f7a3; --label: #273c22; }
+.scene-cell polygon { stroke: var(--edge); stroke-width: .8; stroke-linejoin: round; }
+.scene-cell .scene-top { fill: var(--face-top); }
+.scene-cell .scene-side { fill: var(--face-side); }
+.scene-cell .scene-front { fill: var(--face-front); }
+.scene-cell.chosen { --edge: #f1ffb1; --label: #fff8d7; --face-top: #37624c; --face-front: #2a4c3a; --face-side: #244332; }
+.scene-cell.chosen polygon { stroke-width: 2.6; }
+.scene-cell:hover polygon, .scene-cell:focus-visible polygon { stroke: #fff; stroke-width: 2; }
+.scene-cell:focus { outline: none; }
+.scene-address { font-family: var(--mono); font-weight: 650; fill: var(--label); pointer-events: none; }
+.scene-bottom { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; border-top: 1px solid #456251; font-size: 10px; color: #b9cbba; }
+.scene-bottom strong { color: #e0eead; font-weight: 550; }
+.scene-caption { margin: 0; padding: 0 12px 11px; font-size: 10px; color: #9eb39f; }
 .filter-token { padding: 4px 6px; border: 1px solid #afc28d; border-radius: 3px; background: var(--pale); font-family: var(--mono); }
 .filter-token .icon { width: 12px; height: 12px; }
 .zone-block + .zone-block { margin-top: 25px; }
