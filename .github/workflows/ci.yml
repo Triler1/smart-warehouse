@@ -1,0 +1,77 @@
+# Автопроверка при каждом push и pull request:
+# API-тесты на mock с данными организаторов, юнит-тесты backend,
+# сборка и автотесты голосового модуля mobile, сборка интерфейса desktop.
+name: CI
+
+on:
+  push:
+    branches: [master, 'feature/**', 'integration/**']
+  pull_request:
+
+jobs:
+  api-tests:
+    name: API-тесты (pytest, mock + seed.sql)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tests/requirements.txt
+      - name: pytest + отчёт
+        run: python tests/run_report.py
+      - name: Сводка в описание прогона
+        if: always()
+        run: cat tests/reports/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-test-reports
+          path: tests/reports/
+
+  backend:
+    name: Backend (go test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go test ./...
+
+  mobile:
+    name: Mobile (сборка + автотесты голоса)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:voice
+
+  desktop:
+    name: Desktop (сборка интерфейса)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run build

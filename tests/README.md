@@ -7,6 +7,8 @@ Python + pytest + requests. Проверяют контракт REST API и пр
 | `test_scenario.py` | Сквозной сценарий жюри: 10/0 → 6/4 → 6/1; чужой и неизвестный код при отборе; отбор сверх остатка; повторное подтверждение; журнал (ровно 3 операции, тип, адреса, количество, время); `GET /api/cells/{id}/stocks` (данные для карты и голоса) |
 | `test_validation.py` | Отрицательное/нулевое/дробное количество, неизвестный товар/ячейка/задание, отбор без кода, перемещение сверх остатка, отсутствие отрицательных остатков и дублей в журнале. После каждой ошибки остатки и журнал не меняются |
 | `test_concurrency.py` | 8 параллельных подтверждений одного задания: проходит ровно одно, остальные 409 |
+| `test_readonly.py` | **Только чтение** — проверка демо-базы перед защитой: справочник совпадает с `seed.sql`, коды с этикеток находятся, остатки согласованы, карта/голос показывают то же, что `/api/stocks`; метка `fresh` — база в исходном состоянии |
+| `run_report.py` | Прогон с отчётом в `tests/reports/`: `junit.xml`, `pytest.txt`, `summary.md` (таблица для слайда) |
 | `tools/make_labels.py` | PDF этикеток для печати: товары (Code 128 + QR) и ячейки (QR с адресом) |
 | `mock_server.py` | Mock API по контракту (только stdlib) — для тестов и для фронтенда без backend |
 
@@ -56,6 +58,35 @@ SW_API_URL=http://localhost:8080 python -m pytest tests
 python -m pytest tests -v --junitxml=tests/reports/junit.xml | tee tests/reports/pytest.txt
 ```
 
+## Перед защитой: проверка демо-базы (только чтение)
+
+Эти тесты не делают ни одного POST-запроса — их можно запускать на базе, подготовленной для защиты:
+
+```bash
+SW_API_URL=http://localhost:8080 python -m pytest tests -m readonly -v
+```
+
+Если упали тесты `fresh` (есть задания, A-1-1/A-1-2 не пусты, остатки отличаются от `seed.sql`) —
+база уже использовалась на репетиции. Пересоздать: `cd backend && docker compose down -v && docker compose up -d --build`.
+Проверить всё, кроме исходного состояния: `SW_SKIP_FRESH=1`.
+
+## Отчёт для презентации
+
+```bash
+python tests/run_report.py                                  # mock + seed.sql
+python tests/run_report.py --api http://localhost:8080      # настоящий backend (тестовая база!)
+python tests/run_report.py --readonly --api http://localhost:8080   # только чтение — можно на демо-базе
+```
+
+`tests/reports/summary.md` — готовая таблица «группа проверок → пройдено/всего» для слайда.
+Папка `tests/reports/` в git не попадает.
+
+## Автопроверка на GitHub
+
+`.github/workflows/ci.yml` при каждом push и pull request запускает: эти тесты на mock с `seed.sql`
+(сводка — во вкладке Actions, отчёт — артефакт `api-test-reports`), `go test` backend,
+сборку и `npm run test:voice` в mobile, сборку интерфейса desktop.
+
 ## Настройки (переменные окружения)
 
 | Переменная | По умолчанию | Назначение |
@@ -67,6 +98,8 @@ python -m pytest tests -v --junitxml=tests/reports/junit.xml | tee tests/reports
 | `SW_PRODUCT_CODE` | SKU-0001, иначе первый товар | Товар для сценария |
 | `SW_CELL_A` / `SW_CELL_B` | `А-1-1` / `А-1-2` | Ячейки сценария (кириллица/латиница не важна) |
 | `SW_SPARE_CELL` | последняя ячейка | Ячейка для негативных тестов |
+| `SW_OTHER_CODE` | `2000000000022` | «Чужой» код для демо (проверяется в `test_readonly.py`) |
+| `SW_SKIP_FRESH` | — | `1` — не проверять исходное состояние базы |
 
 Остатки сценария считаются относительно исходных, поэтому на чистой базе это ровно 10/0, 6/4, 6/1.
 

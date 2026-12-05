@@ -11,6 +11,7 @@
  * можно было проверить без телефона.
  */
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { loadVoiceSettings, resolveVoiceIndex, russianVoiceOptions, type RawVoice, type VoiceOption, type VoiceSettings } from './voiceSettings'
 
 export const VOICE_LANG = 'ru-RU'
 
@@ -49,8 +50,10 @@ interface TextToSpeechPlugin {
     pitch?: number
     volume?: number
     queueStrategy?: number
+    voice?: number
   }): Promise<void>
   stop(): Promise<void>
+  getSupportedVoices(): Promise<{ voices: RawVoice[] }>
   isLanguageSupported(options: { lang: string }): Promise<{ supported: boolean }>
   openInstall(): Promise<void>
 }
@@ -188,7 +191,43 @@ function listenWeb(): Promise<string[]> {
 
 /* --------------------------------- Синтез --------------------------------- */
 
-export async function speak(text: string): Promise<void> {
+let nativeVoices: RawVoice[] | null = null
+
+/** Все голоса синтезатора (порядок важен: в speak() передаётся номер голоса). */
+async function allVoices(): Promise<RawVoice[]> {
+  const tts = isNative() ? textToSpeech() : null
+  if (tts) {
+    if (!nativeVoices) {
+      try {
+        nativeVoices = (await tts.getSupportedVoices()).voices ?? []
+      } catch {
+        nativeVoices = []
+      }
+    }
+    return nativeVoices
+  }
+  if (!('speechSynthesis' in window)) return []
+  const list = window.speechSynthesis.getVoices()
+  if (list.length) return list
+  // в Chrome список голосов приходит асинхронно
+  return new Promise((resolve) => {
+    const done = () => resolve(window.speechSynthesis.getVoices())
+    window.speechSynthesis.addEventListener('voiceschanged', done, { once: true })
+    setTimeout(done, 1500)
+  })
+}
+
+/** Русские голоса для выбора в настройках. refresh — перечитать после установки голосов. */
+export async function listRussianVoices(refresh = false): Promise<VoiceOption[]> {
+  if (refresh) nativeVoices = null
+  return russianVoiceOptions(await allVoices())
+}
+
+/**
+ * Озвучить текст выбранным голосом. settings — для «Прослушать» до сохранения;
+ * по умолчанию берутся сохранённые настройки.
+ */
+export async function speak(text: string, settings: VoiceSettings = loadVoiceSettings()): Promise<void> {
   const tts = isNative() ? textToSpeech() : null
   if (tts) {
     try {
@@ -196,20 +235,46 @@ export async function speak(text: string): Promise<void> {
     } catch {
       /* ничего не озвучивалось */
     }
-    await tts.speak({ text, lang: VOICE_LANG, rate: 1.0, pitch: 1.0, volume: 1.0 })
+    const voice = resolveVoiceIndex(settings.voiceURI, await allVoices())
+    await tts.speak({
+      text,
+      lang: VOICE_LANG,
+      rate: settings.rate,
+      pitch: settings.pitch,
+      volume: 1.0,
+      ...(voice !== undefined ? { voice } : {}),
+    })
     return
   }
   if (!('speechSynthesis' in window)) return
   window.speechSynthesis.cancel()
+  const voices = await allVoices()
   await new Promise<void>((resolve) => {
     const u = new SpeechSynthesisUtterance(text)
     u.lang = VOICE_LANG
-    const ru = window.speechSynthesis.getVoices().find((v) => v.lang?.startsWith('ru'))
-    if (ru) u.voice = ru
+    u.rate = settings.rate
+    u.pitch = settings.pitch
+    const index = resolveVoiceIndex(settings.voiceURI, voices)
+    const chosen = index !== undefined ? voices[index] : voices.find((v) => v.lang?.startsWith('ru'))
+    if (chosen) u.voice = chosen as SpeechSynthesisVoice
     u.onend = () => resolve()
     u.onerror = () => resolve()
     window.speechSynthesis.speak(u)
   })
+}
+
+/** Остановить озвучку (кнопка «Стоп», уход с экрана). */
+export async function stopSpeaking(): Promise<void> {
+  const tts = isNative() ? textToSpeech() : null
+  if (tts) {
+    try {
+      await tts.stop()
+    } catch {
+      /* ничего не озвучивалось */
+    }
+  } else if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel()
+  }
 }
 
 /** Проверка, что русский голос для синтеза доступен. */

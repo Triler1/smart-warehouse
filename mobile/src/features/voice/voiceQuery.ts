@@ -7,6 +7,7 @@
  *   «Мои задания»             → невыполненные задания
  */
 import { displayCandidate, guessPartsCount, resolveCell } from './addressParser'
+import { buildAnswer, pluralForm, spokenAddress, spokenQuantity } from './format'
 import { detectIntent, matchProducts, pluralTasks, TASK_TYPE_RU } from './intents'
 import {
   fetchCellContents,
@@ -17,7 +18,7 @@ import {
   type Cell,
 } from './voiceApi'
 
-export type VoiceIntentKind = 'cell' | 'product' | 'tasks' | 'unknown'
+export type VoiceIntentKind = 'cell' | 'product' | 'tasks' | 'repeat' | 'unknown'
 export type VoiceResultStatus = 'ok' | 'empty' | 'not-recognized' | 'unknown-address' | 'not-found' | 'error'
 
 export interface VoiceLine {
@@ -42,49 +43,7 @@ export const HINT_PHRASE = 'Остатки в ячейке А-1-1'
 const MAX_PRODUCT_GROUPS = 3
 export const EXTRA_HINTS = ['Где лежит шампунь', 'Мои задания']
 
-/** 1 штука, 2 штуки, 5 штук. */
-function pluralForm(n: number, forms: [string, string, string]): string {
-  const a = Math.abs(n) % 100
-  const b = a % 10
-  if (a > 10 && a < 20) return forms[2]
-  if (b === 1) return forms[0]
-  if (b >= 2 && b <= 4) return forms[1]
-  return forms[2]
-}
-
-export function pluralPieces(n: number): string {
-  return pluralForm(n, ['штука', 'штуки', 'штук'])
-}
-
-function spokenQuantity(n: number, unit?: string): string {
-  const normalized = unit?.toLowerCase().trim().replace(/\.$/, '')
-  const noun = normalized === 'упак' ? pluralForm(n, ['упаковка', 'упаковки', 'упаковок'])
-    : normalized === 'бут' ? pluralForm(n, ['бутылка', 'бутылки', 'бутылок'])
-    : !normalized || normalized === 'шт' ? pluralPieces(n) : unit
-  return n + ' ' + noun
-}
-
-/** Латинские буквы зон из данных (A-1-1, B-1-5) → как их произносят по-русски. */
-const ZONE_SPOKEN: Record<string, string> = { A: 'А', B: 'Бэ', C: 'Цэ', D: 'Дэ', E: 'Е', F: 'Эф' }
-
-/**
- * "A-1-1" → "А 1 1", "B-1-12" → "Бэ 1 12": русский синтез не читает дефис
- * как «минус», а латинскую A — как «эй».
- */
-export function spokenAddress(address: string): string {
-  return address
-    .replace(/(^|[\s(])([A-Z])(?=[\s\-–—_.]*\d)/g, (_, pre: string, z: string) => pre + (ZONE_SPOKEN[z] ?? z))
-    .replace(/(^|\s)Б(?=[\s\-–—_.]*\d)/g, '$1Бэ')
-    .replace(/[\-–—_.]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-export function buildAnswer(address: string, lines: { name: string; quantity: number; unit?: string }[]): string {
-  if (!lines.length) return `Ячейка ${spokenAddress(address)} пуста.`
-  const items = lines.map((l) => `${l.name} — ${spokenQuantity(l.quantity, l.unit)}`)
-  return `В ячейке ${spokenAddress(address)}: ${items.join('; ')}.`
-}
+export { buildAnswer, pluralPieces, spokenAddress } from './format'
 
 const base = (intent: VoiceIntentKind, heard: string, subjectLabel: string) => ({
   intent,
@@ -274,11 +233,23 @@ async function tasksQuery(phrases: string[]): Promise<VoiceResult> {
 
 /* ---------------------------------- Диспетчер --------------------------------- */
 
-/** Обработать гипотезы распознавания (лучшая — первая) и сходить в API. */
-export async function runVoiceQuery(phrases: string[]): Promise<VoiceResult> {
+/**
+ * Обработать гипотезы распознавания (лучшая — первая) и сходить в API.
+ * previous — последний ответ, для команды «Повтори».
+ */
+export async function runVoiceQuery(phrases: string[], previous?: VoiceResult | null): Promise<VoiceResult> {
   const list = phrases.filter((p) => p && p.trim())
   const first = list.find((p) => detectIntent(p).kind !== 'unknown')
   const kind = first ? detectIntent(first).kind : 'unknown'
+  if (kind === 'repeat') {
+    // повтор возвращает прошлый ответ целиком (с исходной фразой — в истории не появится «повтори»)
+    if (previous) return { ...previous }
+    return {
+      ...base('repeat', list[0] ?? '', 'Команда'),
+      status: 'empty',
+      answer: `Пока нечего повторять. Скажите, например: «${HINT_PHRASE}».`,
+    }
+  }
   if (kind === 'tasks') return tasksQuery(list)
   if (kind === 'product') return productQuery(list)
   if (kind === 'cell') {

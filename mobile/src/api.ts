@@ -89,6 +89,19 @@ let mockTasks: WarehouseTask[] = [
   }
 ]
 
+/** Остатки mock-склада: нужны голосовым командам «Остатки в ячейке…» и «Где лежит…». */
+const mockStocks: { product_id: number; cell_id: number; quantity: number }[] = [
+  { product_id: 102, cell_id: 1, quantity: 5 },
+  { product_id: 103, cell_id: 2, quantity: 7 }
+]
+
+function mockChangeStock(productId: number, cellId: number | null, delta: number) {
+  if (cellId === null) return
+  const row = mockStocks.find((item) => item.product_id === productId && item.cell_id === cellId)
+  if (row) row.quantity += delta
+  else mockStocks.push({ product_id: productId, cell_id: cellId, quantity: delta })
+}
+
 function mockGetProductByCode(code: string) {
   const product = mockProducts.find((item) => item.barcode === code || item.code === code)
   if (!product) throw new ApiError('Неизвестный код', 404)
@@ -98,6 +111,13 @@ function mockGetProductByCode(code: string) {
 function mockCompleteTask(id: number, actualQuantity: number) {
   const task = mockTasks.find((item) => item.id === id)
   if (!task) throw new ApiError('Задание не найдено', 404)
+  if (task.status === 'completed') throw new ApiError('задание уже выполнено', 409)
+  if (task.from_cell_id !== null) {
+    const available = mockStocks.find((item) => item.product_id === task.product_id && item.cell_id === task.from_cell_id)
+    if (!available || available.quantity < actualQuantity) throw new ApiError('недостаточно товара в ячейке', 409)
+  }
+  mockChangeStock(task.product_id, task.from_cell_id, -actualQuantity)
+  mockChangeStock(task.product_id, task.to_cell_id, actualQuantity)
   mockTasks = mockTasks.map((item) => item.id === id ? { ...item, status: 'completed' } : item)
   mockOperations.push({ task_id: id, actual_quantity: actualQuantity })
   return { ...task, status: 'completed' as const, actual_quantity: actualQuantity }
@@ -121,6 +141,23 @@ async function mockApi<T>(path: string, options: RequestInit): Promise<T> {
 
   if (method === 'GET' && pathname === '/api/cells') {
     return [...mockCells] as unknown as T
+  }
+
+  if (method === 'GET' && pathname === '/api/stocks') {
+    return mockStocks.map((item) => ({ ...item })) as unknown as T
+  }
+
+  const cellStocksMatch = pathname.match(/^\/api\/cells\/(\d+)\/stocks$/)
+  if (method === 'GET' && cellStocksMatch) {
+    const cellId = Number(cellStocksMatch[1])
+    if (!mockCells.some((cell) => cell.id === cellId)) throw new ApiError('ячейка не найдена', 404)
+    return mockStocks
+      .filter((item) => item.cell_id === cellId)
+      .map((item) => ({
+        product_id: item.product_id,
+        name: mockProducts.find((product) => product.id === item.product_id)?.name ?? `Товар #${item.product_id}`,
+        quantity: item.quantity
+      })) as unknown as T
   }
 
   const codePrefix = '/api/products/by-code/'

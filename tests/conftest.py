@@ -215,3 +215,8 @@ def unknown_code(api: Api) -> str:
     while code in codes:
         code = str(int(code) + 1).zfill(13)
     return code
+
+
+def pytest_collection_modifyitems(config, items):
+    """Проверки только на чтение — первыми: до тестов, которые меняют остатки."""
+    items.sort(key=lambda item: 0 if item.get_closest_marker("readonly") else 1)
