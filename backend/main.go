@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -34,7 +38,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer db.Close()
 
 	if err := db.Ping(); err != nil {
 		log.Fatal("нет соединения с базой: ", err)
@@ -52,6 +55,28 @@ func main() {
 	mux.HandleFunc("POST /api/tasks", handleCreateTask)
 	mux.HandleFunc("POST /api/tasks/{id}/complete", handleCompleteTask)
 
-	log.Println("сервер слушает :8080")
-	log.Fatal(http.ListenAndServe(":8080", cors(mux)))
+	srv := &http.Server{Addr: ":8080", Handler: cors(mux)}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		log.Println("сервер слушает :8080")
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("ошибка сервера: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Println("получен сигнал, останавливаюсь...")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("ошибка остановки: %v", err)
+	}
+	if err := db.Close(); err != nil {
+		log.Printf("ошибка закрытия базы: %v", err)
+	}
+	log.Println("остановлен")
 }

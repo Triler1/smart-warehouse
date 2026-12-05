@@ -82,7 +82,6 @@ func handleProducts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, list)
 }
 
-
 func handleProductByCode(w http.ResponseWriter, r *http.Request) {
 	code := r.PathValue("code")
 	var p Product
